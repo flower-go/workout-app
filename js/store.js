@@ -25,7 +25,7 @@ export function normalise(raw) {
 export function loadAll() {
   const old = Object.fromEntries(OLD.map(k => [k, read(k, blank()[k])]));
   const more = read('v2', null);
-  if (!more && OLD.some(k => localStorage.getItem('climber:' + k)) && !localStorage.getItem('climber:backup-v1')) {
+  if (!more && OLD.some(k => read(k, null)) && !read('backup-v1', null)) {
     write('backup-v1', { ...old, exportedAt: new Date().toISOString() });
   }
   return normalise({ ...old, ...(more || {}) });
@@ -35,7 +35,7 @@ export function saveAll(d) {
   return [write('decks', decks), write('completions', completions), write('customExercises', customExercises),
     write('suspendedIds', suspendedIds), write('v2', more)].every(Boolean);
 }
-export const session = { load: () => read('session', null), save: s => s ? write('session', s) : localStorage.removeItem('climber:session') };
+export const session = { load: () => read('session', null), save: s => write('session', s) };
 export const flag = { get: k => { try { return localStorage.getItem('climber:' + k); } catch { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem('climber:' + k) : localStorage.setItem('climber:' + k, v); } catch { /* private mode */ } } };
 
