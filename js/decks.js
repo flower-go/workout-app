@@ -6,10 +6,10 @@ const deck = (id, name, rows) => ({
 export const READY = [
   // Both train the whole body. No warm-ups, no bar, nothing to tie a band to.
   deck('s-legs', 'Legs and core', [
-    [1010, 3, '6–8 per leg', 75], [1008, 3, '10–12', 75], [48, 3, '8 per leg', 60],
+    [1014, 3, '6–8 per leg', 75], [1008, 3, '10–12', 75], [48, 3, '8 per leg', 60],
     [41, 2, '6–10', 75], [21, 2, '5 per side', 60], [1004, 3, '20 s', 45, 20]]),
   deck('s-arms', 'Arms and back', [
-    [1008, 4, '10–12', 75], [41, 3, '6–10', 90], [47, 3, '8 per leg', 60],
+    [1008, 4, '10–12', 75], [41, 3, '6–10', 90], [1010, 3, '6–8 per leg', 60],
     [43, 3, '6', 90], [1009, 2, '10', 45], [1012, 4, '25 s, change sides', 30, 25]]),
   // Daily routines start empty: you choose what goes in. They stay out of the strength rotation.
   { ...deck('daily-1', 'Daily routine 1', []), daily: true },
