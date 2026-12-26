@@ -1,7 +1,7 @@
 // Everything the app remembers. It uses the same storage keys and the same Drive file layout as the
 // first version, so old data loads as it is. New things sit in extra fields next to the old ones.
 import { BUILT_IN, CATEGORIES } from './exercises.js';
-import { READY, START_ROTATION } from './decks.js';
+import { READY, START_ROTATION, RETIRED } from './decks.js';
 
 const OLD = ['decks', 'completions', 'customExercises', 'suspendedIds'];
 const read = (k, d) => { try { const v = localStorage.getItem('climber:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -12,7 +12,9 @@ const blank = () => ({ decks: [], completions: {}, customExercises: [], suspende
 export function normalise(raw) {
   const d = { ...blank(), ...raw };
   for (const k of ['decks', 'customExercises', 'suspendedIds', 'history', 'rotation', 'seeded']) if (!Array.isArray(d[k])) d[k] = [];
-  d.decks = d.decks.filter(x => x && x.id).map(x => ({ plan: {}, updatedAt: x.createdAt || 0, ...x, cardIds: Array.isArray(x.cardIds) ? x.cardIds : [] }));
+  d.rotation = d.rotation.filter(id => !RETIRED.includes(id));
+  if (RETIRED.includes(d.skipTo)) d.skipTo = null;
+  d.decks = d.decks.filter(x => x && x.id && !RETIRED.includes(x.id)).map(x => ({ plan: {}, updatedAt: x.createdAt || 0, ...x, cardIds: Array.isArray(x.cardIds) ? x.cardIds : [] }));
   const first = !d.seeded.length;
   for (const r of READY) if (!d.seeded.includes(r.id)) {
     d.seeded = [...d.seeded, r.id];

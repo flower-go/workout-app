@@ -13,12 +13,8 @@ export const READY = [
   deck('std-b', 'Strength B', [
     [1, 1, '30 s', 10, 30], [4, 1, '10 each way', 10], [42, 1, '8', 45],
     [1003, 4, '4, slow down', 120], [1002, 3, '8', 90], [28, 3, '6', 60], [43, 3, '6', 90], [1005, 3, '12', 60]]),
-  deck('std-rope', 'Rope and mobility', [
-    [7, 1, '8 each way, per foot', 5], [49, 1, '10', 20], [1006, 5, '60 s', 40, 60],
-    [14, 1, '10 per side', 15], [18, 2, '30 s', 20, 30], [24, 1, '8', 15], [11, 1, '6 per side', 10]]),
-  deck('std-stiff', 'Stiff day', [
-    [9, 1, '8', 10], [10, 1, '8 per side', 10], [5, 1, '8 each way', 10], [62, 1, '25 s per side', 15],
-    [18, 2, '30 s', 20, 30], [21, 1, '5 per side', 15], [24, 1, '8', 10], [11, 1, '6 per side', 10]]),
 ];
-export const START_ROTATION = ['std-nobar', 'std-rope'];
-export const BAR_ROTATION = ['std-a', 'std-rope', 'std-b'];
+export const START_ROTATION = ['std-nobar'];
+export const BAR_ROTATION = ['std-a', 'std-b'];
+// Ready-made decks that were dropped. They are taken out of saved data too.
+export const RETIRED = ['std-rope', 'std-stiff'];
