@@ -104,7 +104,7 @@ function Decks({ d, change, itemsOf, byId, saveDeck }) {
     <div class="rows">${rot.map((x, i) => html`<div key=${x.id} class="row"><span class="dotc" style=${`background:${hue(i)}`}></span><a class="n" href=${'#deck-' + x.id}>${x.name}</a>
       <button class="ico" aria-label=${`Move ${x.name} up`} disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label=${`Take ${x.name} out of rotation`} onClick=${() => change(o => ({ rotation: o.rotation.filter(r => r !== x.id) }), true)}><${Icon} n="x" /></button></div>`)}
       ${!rot.length && html`<p class="empty">Nothing here yet. Open a deck and add it to the rotation.</p>`}</div>
-    ${hasBar && html`<button class="soft wide" onClick=${() => change(() => ({ rotation: bar ? START_ROTATION : BAR_ROTATION, skipTo: null }), true)}>${bar ? 'No bar for now: switch back' : 'My bar is up: switch to Strength A and B'}</button>`}
+    ${hasBar && html`<button class="soft wide" onClick=${() => change(() => ({ rotation: bar ? START_ROTATION : BAR_ROTATION, skipTo: null }), true)}>${bar ? 'No bar for now: switch back' : 'My bar is up: add the bar decks'}</button>`}
     ${mine.length > 0 && html`<h2>Your decks</h2>${list(mine)}`}
     ${ready.length > 0 && html`<h2>Ready-made</h2>${list(ready)}`}
     <button class="go gap" onClick=${add}>New deck</button>`;
