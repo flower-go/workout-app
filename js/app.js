@@ -2,7 +2,6 @@
 import { render } from '../vendor/preact-htm.js';
 import { html, useEffect, useRef, useState, useMemo, Pic, Icon, Back, Sure, Step, hue } from './ui.js';
 import { CATEGORIES, TRAINS } from './exercises.js';
-import { BAR_ROTATION, START_ROTATION } from './decks.js';
 import * as st from './store.js';
 import { sync } from './drive.js';
 import { Workout, Done } from './workout.js';
@@ -81,32 +80,33 @@ function Today({ d, change, itemsOf, byId, start, week, session, setS }) {
     <div class="actions"><button class="go" onClick=${() => go('workout')}>Continue workout</button><${Sure} label="Throw it away" sure="Tap again to throw it away" onYes=${() => setS(null)} /></div>`;
   if (!deck) return html`<h1 class="big">Pick a deck</h1><p class="sub">You have no deck with exercises yet.</p><a class="go" href="#decks">Go to decks</a>`;
   const all = itemsOf(deck), items = mode === 'easy' ? all.map(i => ({ ...i, sets: Math.min(i.sets, 2) })) : mode === 'one' ? [all.find(i => byId.get(i.id).category !== 'Warm-Up' && i.sets > 1) || all[0]].filter(Boolean) : all;
-  const last = d.history.at(-1), today = last && dayKey(last.at) === dayKey(Date.now());
+  const daily = d.decks.filter(x => x.daily), isDaily = new Set(daily.map(x => x.id)), did = id => d.history.some(h => h.deckId === id && dayKey(h.at) === dayKey(Date.now()));
+  const last = d.history.filter(h => !isDaily.has(h.deckId)).at(-1), today = last && dayKey(last.at) === dayKey(Date.now());
   return html`<a class="corner" href="#setup" aria-label="Settings"><${Icon} n="gear" s=${26} /></a>
+    ${daily.length > 0 && html`<div class="daily">${daily.map(x => html`<button key=${x.id} onClick=${() => (x.cardIds.length ? start(x) : go('deck-' + x.id))}>${x.name}<small>${did(x.id) && html`<${Icon} n="check" s=${15} />`}${!x.cardIds.length ? 'Choose exercises' : did(x.id) ? 'Done today' : `Start, ${st.minutes(itemsOf(x))} min`}</small></button>`)}</div>`}
     ${today && html`<p class="note"><${Icon} n="check" s=${18} /> ${last.name} done today. Next up:</p>`}
     <h1 class="big">${deck.name}</h1>
     <p class="sub">${count(items.length)}, about ${st.minutes(items)} min</p>
     <div class="seg" role="group" aria-label="How much today">${[['full', 'Full'], ['easy', 'Easy day'], ['one', 'Just one']].map(([k, t]) => html`<button key=${k} aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}<button class="right" aria-expanded=${swap} onClick=${() => setSwap(!swap)}>Swap deck</button></div>
-    ${swap && html`<div class="swap">${d.decks.filter(x => x.cardIds.length && x.id !== deck.id).map(x => html`<button key=${x.id} onClick=${() => { change(() => ({ skipTo: x.id }), true); setSwap(false); }}>${x.name}</button>`)}</div>`}
+    ${swap && html`<div class="swap">${d.decks.filter(x => x.cardIds.length && !x.daily && x.id !== deck.id).map(x => html`<button key=${x.id} onClick=${() => { change(() => ({ skipTo: x.id }), true); setSwap(false); }}>${x.name}</button>`)}</div>`}
     <div class="rows">${items.map((it, i) => html`<${Row} key=${it.id} ex=${byId.get(it.id)} i=${i} href=${'#ex-' + it.id} right=${it.sets > 1 ? `${it.sets} × ${it.reps}` : it.reps} />`)}</div>
     <a class="weeklink" href="#history"><${Week} week=${week} /></a>
     <div class="dock"><button class="go" disabled=${!items.length} onClick=${() => start(deck, mode)}>Start workout</button></div>`;
 }
 
 function Decks({ d, change, itemsOf, byId, saveDeck }) {
-  const mine = d.decks.filter(x => !x.ready), ready = d.decks.filter(x => x.ready), rot = d.rotation.map(id => d.decks.find(x => x.id === id)).filter(Boolean);
-  const bar = d.rotation.includes('std-a'), hasBar = BAR_ROTATION.every(id => d.decks.some(x => x.id === id));
+  const mine = d.decks.filter(x => !x.ready && !x.daily), ready = d.decks.filter(x => x.ready && !x.daily), daily = d.decks.filter(x => x.daily), rot = d.rotation.map(id => d.decks.find(x => x.id === id)).filter(Boolean);
   const move = (i, by) => change(() => { const r = rot.map(x => x.id), [x] = r.splice(i, 1); r.splice(i + by, 0, x); return { rotation: r }; }, true);
-  const list = l => html`<div class="rows">${l.map(x => { const its = itemsOf(x); return html`<a key=${x.id} class="row deck" href=${'#deck-' + x.id}><span class="n">${x.name}<small>${count(its.length)}, about ${st.minutes(its)} min</small></span><span class="mini">${its.filter(i => i.sets > 1).concat(its).slice(0, 3).map((i, k) => html`<${Pic} key=${k} ex=${byId.get(i.id)} color=${hue(k)} />`)}</span></a>`; })}</div>`;
+  const list = l => html`<div class="rows">${l.map(x => { const its = itemsOf(x); return html`<a key=${x.id} class="row deck" href=${'#deck-' + x.id}><span class="n">${x.name}<small>${its.length ? `${count(its.length)}, about ${st.minutes(its)} min` : 'Empty. Open it to add exercises.'}</small></span><span class="mini">${its.filter(i => i.sets > 1).concat(its).slice(0, 3).map((i, k) => html`<${Pic} key=${k} ex=${byId.get(i.id)} color=${hue(k)} />`)}</span></a>`; })}</div>`;
   const add = () => { const x = { id: st.uid(), name: 'New deck', cardIds: [], plan: {}, createdAt: Date.now() }; saveDeck(x); go('deck-' + x.id); };
   return html`<h1 class="title">Decks</h1>
     <h2>Rotation</h2><p class="sub">Today always shows the next deck in this order.</p>
     <div class="rows">${rot.map((x, i) => html`<div key=${x.id} class="row"><span class="dotc" style=${`background:${hue(i)}`}></span><a class="n" href=${'#deck-' + x.id}>${x.name}</a>
       <button class="ico" aria-label=${`Move ${x.name} up`} disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label=${`Take ${x.name} out of rotation`} onClick=${() => change(o => ({ rotation: o.rotation.filter(r => r !== x.id) }), true)}><${Icon} n="x" /></button></div>`)}
       ${!rot.length && html`<p class="empty">Nothing here yet. Open a deck and add it to the rotation.</p>`}</div>
-    ${hasBar && html`<button class="soft wide" onClick=${() => change(() => ({ rotation: bar ? START_ROTATION : BAR_ROTATION, skipTo: null }), true)}>${bar ? 'No bar for now: switch back' : 'My bar is up: add the bar decks'}</button>`}
+    ${daily.length > 0 && html`<h2>Daily routines</h2>${list(daily)}`}
     ${mine.length > 0 && html`<h2>Your decks</h2>${list(mine)}`}
-    ${ready.length > 0 && html`<h2>Ready-made</h2>${list(ready)}`}
+    ${ready.length > 0 && html`<h2>Strength</h2>${list(ready)}`}
     <button class="go gap" onClick=${add}>New deck</button>`;
 }
 
@@ -118,7 +118,7 @@ function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say }) {
   const move = (i, by) => { const c = [...ids], [x] = c.splice(i, 1); c.splice(i + by, 0, x); saveDeck({ ...deck, cardIds: c }); };
   return html`<${Back} to="#decks" title="Decks" />
     <textarea class="title name" id="deck-name" rows="1" aria-label="Deck name" value=${deck.name} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }} onChange=${e => { const name = e.target.value.replace(/\s+/g, ' ').trim(); if (name) saveDeck({ ...deck, name }); }}></textarea>
-    <p class="sub">${count(items.length)}, about ${st.minutes(items)} min. Tap one to change its sets.</p>
+    <p class="sub">${items.length ? `${count(items.length)}, about ${st.minutes(items)} min. Tap one to change its sets.` : 'This deck is empty. Add the exercises you want.'}</p>
     <div class="rows">${items.map((it, i) => html`<div key=${it.id}><${Row} ex=${byId.get(it.id)} i=${i} right=${it.sets > 1 ? `${it.sets} × ${it.reps}` : it.reps} onClick=${() => setOpen(open === it.id ? null : it.id)} />
       ${open === it.id && html`<div class="editor"><${Step} label="Sets" value=${it.sets} min=${1} max=${10} onChange=${v => plan(it.id, { sets: v })} />
         ${it.secs ? html`<${Step} label="Hold" value=${it.secs} show=${`${it.secs} s`} step=${5} min=${5} max=${600} onChange=${v => plan(it.id, { secs: v, reps: `${v} s` })} />` : html`<label class="step"><span>Reps</span><input id=${'reps-' + it.id} value=${it.reps} onChange=${e => plan(it.id, { reps: e.target.value.trim() || it.reps })} /></label>`}
@@ -126,7 +126,7 @@ function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say }) {
         <div class="tools"><button class="ico" aria-label="Move up" disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label="Move down" disabled=${i === items.length - 1} onClick=${() => move(i, 1)}><${Icon} n="down" /></button>
         <button class="link" onClick=${() => plan(it.id, it.secs ? { secs: 0, reps: '10' } : { secs: 30, reps: '30 s' })}>${it.secs ? 'Count reps' : 'Use a timer'}</button><a class="link" href=${'#ex-' + it.id}>How to</a><button class="link" onClick=${() => { setOpen(null); saveDeck({ ...deck, cardIds: ids.filter(x => x !== it.id) }); }}>Remove</button></div></div>`}</div>`)}</div>
     <a class="soft wide" href=${'#pick-' + deck.id}>Add or remove exercises</a>
-    <button class="soft wide" onClick=${() => change(o => ({ rotation: inRot ? o.rotation.filter(r => r !== deck.id) : [...o.rotation, deck.id] }), true)}>${inRot ? 'Take out of rotation' : 'Add to rotation'}</button>
+    ${!deck.daily && html`<button class="soft wide" onClick=${() => change(o => ({ rotation: inRot ? o.rotation.filter(r => r !== deck.id) : [...o.rotation, deck.id] }), true)}>${inRot ? 'Take out of rotation' : 'Add to rotation'}</button>`}
     <div class="tools"><button class="plain" onClick=${() => { const c = { ...deck, id: st.uid(), name: deck.name + ' copy', ready: false, createdAt: Date.now() }; saveDeck(c); go('deck-' + c.id); }}>Copy this deck</button>
     <${Sure} label="Delete deck" sure="Tap again to delete" onYes=${() => { change(o => ({ decks: o.decks.filter(x => x.id !== deck.id), rotation: o.rotation.filter(x => x !== deck.id), skipTo: o.skipTo === deck.id ? null : o.skipTo, deleted: { ...o.deleted, [deck.id]: Date.now() } }), true); say('Deck deleted'); go('decks'); }} /></div>
     <div class="dock"><button class="go" disabled=${!items.length} onClick=${() => start(deck)}>Start workout</button></div>`;

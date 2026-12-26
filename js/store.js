@@ -1,7 +1,7 @@
 // Everything the app remembers. It uses the same storage keys and the same Drive file layout as the
 // first version, so old data loads as it is. New things sit in extra fields next to the old ones.
 import { BUILT_IN, CATEGORIES } from './exercises.js';
-import { READY, START_ROTATION, RETIRED, BAR_ROTATION } from './decks.js';
+import { READY, START_ROTATION, RETIRED } from './decks.js';
 
 const OLD = ['decks', 'completions', 'customExercises', 'suspendedIds'];
 const read = (k, d) => { try { const v = localStorage.getItem('climber:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -15,15 +15,12 @@ export function normalise(raw) {
   d.rotation = d.rotation.filter(id => !RETIRED.includes(id));
   if (RETIRED.includes(d.skipTo)) d.skipTo = null;
   d.decks = d.decks.filter(x => x && x.id && !RETIRED.includes(x.id)).map(x => (x.ready && !x.updatedAt && READY.find(r => r.id === x.id)) || ({ plan: {}, updatedAt: x.createdAt || 0, ...x, cardIds: Array.isArray(x.cardIds) ? x.cardIds : [] }));
-  const first = !d.seeded.length;
+  const isNew = !d.seeded.includes(START_ROTATION[0]);
   for (const r of READY) if (!d.seeded.includes(r.id)) {
     d.seeded = [...d.seeded, r.id];
     if (!d.deleted[r.id] && !d.decks.some(x => x.id === r.id)) d.decks = [...d.decks, r];
   }
-  // An untouched old rotation grows with the new decks.
-  const old = !raw.seeded?.includes('std-legs') && d.rotation.join();
-  if ((first && !d.rotation.length) || old === 'std-nobar') d.rotation = START_ROTATION;
-  if (old === 'std-a,std-b') d.rotation = BAR_ROTATION;
+  if (isNew && !d.rotation.length) d.rotation = START_ROTATION;
   return d;
 }
 
@@ -82,7 +79,7 @@ export const minutes = items => Math.max(1, Math.round(items.reduce((n, i) => n 
 export function nextDeck(d) {
   const has = id => d.decks.some(x => x.id === id && x.cardIds.length), rot = d.rotation.filter(has);
   if (d.skipTo && has(d.skipTo)) return d.decks.find(x => x.id === d.skipTo);
-  if (!rot.length) return d.decks.find(x => x.cardIds.length) || null;
+  if (!rot.length) return d.decks.find(x => x.cardIds.length && !x.daily) || null;
   const last = [...d.history].reverse().find(h => rot.includes(h.deckId));
   return d.decks.find(x => x.id === (last ? rot[(rot.indexOf(last.deckId) + 1) % rot.length] : rot[0]));
 }
