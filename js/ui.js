@@ -5,11 +5,16 @@ import { draw, still, boxOf } from './figure.js';
 
 export const RAINBOW = ['#FF4B3E', '#FF9500', '#F5BE00', '#1FB866', '#2F7BFF', '#9A4DFF'];
 export const hue = i => RAINBOW[((i % 6) + 6) % 6];
+// Private exercises bring their own movement (ex.move) from your data instead of poses.js.
+// It ends up in the page as SVG, so only numbers and plain lower-case words are let through.
+const plain = v => v == null || typeof v === 'boolean' || Number.isFinite(v) || (typeof v === 'string' && /^[a-z]+$/.test(v))
+  || (typeof v === 'object' && Object.entries(v).every(([k, x]) => /^\w+$/.test(k) && plain(x)));
+const moveOf = ex => MOVES[ex.id] || (Array.isArray(ex.move?.seq) && plain(ex.move) ? ex.move : null);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // The picture of an exercise: your photo, the drawn figure, or its first letter if it has neither.
 export function Pic({ ex, color = hue(ex.id), moving, cls = '' }) {
-  const ref = useRef(), m = MOVES[ex.id];
+  const ref = useRef(), m = moveOf(ex);
   const first = useMemo(() => (m && !ex.photo ? still(m) : ''), [ex.id, ex.photo]);
   useEffect(() => {
     if (!moving || !m || ex.photo || calm.matches) return;
