@@ -64,7 +64,7 @@ const L = (pts, w, cls) => `<path class="${cls}" stroke-width="${w}" d="M${pts.m
 function body(j) {
   const foot = i => { const a = rad(j.ft[i]), e = j.legs[i].end, d = j.front ? (i ? 4 : -4) : 10 * Math.cos(a);
     return L([e, [e[0] + d, e[1] + (j.front ? 1 : 10 * Math.sin(a))]], 7, 'shoe'); };
-  const leg = i => (i && !j.front ? L : near)([j.H[i], j.legs[i].mid, j.legs[i].end], 11, i && !j.front ? 'leg far' : 'leg') + foot(i);
+  const leg = i => (i && !j.front ? L : near)([j.H[i], j.legs[i].mid, j.legs[i].end], 11, j.hot === i ? 'leg hot' : i && !j.front ? 'leg far' : 'leg') + foot(i);
   const arm = i => { const a = j.arms[i]; let s = (i && !j.front ? L : near)([j.S[i], a.mid, a.end], 7.5, i && !j.front ? 'skin far' : 'skin');
     if (j.hand) { const q = rad(j.hand[i]); s += L([a.end, [a.end[0] + 8 * Math.cos(q), a.end[1] + 8 * Math.sin(q)]], 6, i && !j.front ? 'skin far' : 'skin'); }
     return s; };
@@ -108,7 +108,7 @@ function prop(o, j, p, u) {
 
 const BEHIND = new Set(['bar', 'box', 'wall', 'mat', 'loop', 'line']);
 export function draw(m, t) {
-  const p = poseAt(m, t), j = solve(p, m.front), u = (t / (m.sec || 3)) % 1, pr = m.props || [];
+  const p = poseAt(m, t), j = Object.assign(solve(p, m.front), { hot: m.hot }), u = (t / (m.sec || 3)) % 1, pr = m.props || [];
   const render = list => list.map(o => prop(o, j, p, u)).join('');
   return (m.noGround ? '' : '<rect class="floor" x="-100" y="180" width="400" height="200"/>')
     + render(pr.filter(o => BEHIND.has(o[0]))) + body(j) + render(pr.filter(o => !BEHIND.has(o[0])));
