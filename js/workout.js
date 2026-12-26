@@ -58,7 +58,7 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
       ? html`<div class="two"><button class="soft" onClick=${() => setS({ ...s, phase: { ...ph, end: ph.end + 30000, total: ph.total + 30 } })}>+30 s</button><button class="go" onClick=${() => setS({ ...s, phase: null })}>Skip rest</button></div>`
       : ph ? html`<button class="go" onClick=${() => setS({ ...s, phase: null })}>Stop</button>`
       : it.secs ? html`<button class="go" onClick=${() => { unlock(); setS({ ...s, phase: phase('ready', 4) }); }}>Start ${it.secs} s</button>`
-      : html`<button class="go" onClick=${setDone}>Set done</button>`}
+      : html`<button class="go" onClick=${setDone}>${it.sets > 1 ? 'Set done' : 'Done'}</button>`}
       <div class="ends"><button class="link" disabled=${!s.i} onClick=${() => move(-1)}>Previous</button><button class="link" onClick=${() => move(1)}>${s.i === s.items.length - 1 ? 'Finish here' : 'Skip exercise'}</button></div></div>
   </main>`;
 }
