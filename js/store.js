@@ -1,0 +1,101 @@
+// Everything the app remembers. It uses the same storage keys and the same Drive file layout as the
+// first version, so old data loads as it is. New things sit in extra fields next to the old ones.
+import { BUILT_IN, CATEGORIES } from './exercises.js';
+import { READY, START_ROTATION } from './decks.js';
+
+const OLD = ['decks', 'completions', 'customExercises', 'suspendedIds'];
+const read = (k, d) => { try { const v = localStorage.getItem('climber:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem('climber:' + k, JSON.stringify(v)); return true; } catch { return false; } };
+const blank = () => ({ decks: [], completions: {}, customExercises: [], suspendedIds: [], history: [], rotation: [], deleted: {}, prefsAt: 0, seeded: [] });
+
+// Fill in what is missing and add ready-made decks once. Never touches decks that are already there.
+export function normalise(raw) {
+  const d = { ...blank(), ...raw };
+  for (const k of ['decks', 'customExercises', 'suspendedIds', 'history', 'rotation', 'seeded']) if (!Array.isArray(d[k])) d[k] = [];
+  d.decks = d.decks.filter(x => x && x.id).map(x => ({ plan: {}, updatedAt: x.createdAt || 0, ...x, cardIds: Array.isArray(x.cardIds) ? x.cardIds : [] }));
+  const first = !d.seeded.length;
+  for (const r of READY) if (!d.seeded.includes(r.id)) {
+    d.seeded = [...d.seeded, r.id];
+    if (!d.deleted[r.id] && !d.decks.some(x => x.id === r.id)) d.decks = [...d.decks, r];
+  }
+  if (first && !d.rotation.length) d.rotation = START_ROTATION;
+  return d;
+}
+
+export function loadAll() {
+  const old = Object.fromEntries(OLD.map(k => [k, read(k, blank()[k])]));
+  const more = read('v2', null);
+  if (!more && OLD.some(k => localStorage.getItem('climber:' + k)) && !localStorage.getItem('climber:backup-v1')) {
+    write('backup-v1', { ...old, exportedAt: new Date().toISOString() });
+  }
+  return normalise({ ...old, ...(more || {}) });
+}
+export function saveAll(d) {
+  const { decks, completions, customExercises, suspendedIds, ...more } = d;
+  return [write('decks', decks), write('completions', completions), write('customExercises', customExercises),
+    write('suspendedIds', suspendedIds), write('v2', more)].every(Boolean);
+}
+export const session = { load: () => read('session', null), save: s => s ? write('session', s) : localStorage.removeItem('climber:session') };
+export const flag = { get: k => { try { return localStorage.getItem('climber:' + k); } catch { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem('climber:' + k) : localStorage.setItem('climber:' + k, v); } catch { /* private mode */ } } };
+
+// Join two copies (phone and Drive) so nothing is lost. The newer edit of the same deck or exercise wins.
+export function merge(a, b) {
+  a = { ...blank(), ...a }; b = { ...blank(), ...b };
+  const deleted = { ...a.deleted };
+  for (const [k, t] of Object.entries(b.deleted || {})) deleted[k] = Math.max(t, deleted[k] || 0);
+  const join = (x, y, prefix) => {
+    const m = new Map();
+    for (const it of [...(x || []), ...(y || [])]) { const o = m.get(it.id); if (!o || (it.updatedAt || 0) > (o.updatedAt || 0)) m.set(it.id, it); }
+    return [...m.values()].filter(it => !(deleted[prefix + it.id] >= (it.updatedAt || 0) && deleted[prefix + it.id]));
+  };
+  const prefs = (b.prefsAt || 0) > (a.prefsAt || 0) ? b : a, both = (a.prefsAt || 0) === 0 && (b.prefsAt || 0) === 0;
+  return normalise({
+    ...b, ...a, deleted,
+    decks: join(a.decks, b.decks, ''), customExercises: join(a.customExercises, b.customExercises, 'ex-'),
+    history: join(a.history, b.history, 'h-').sort((p, q) => p.at - q.at),
+    completions: { ...b.completions, ...a.completions },
+    suspendedIds: both ? [...new Set([...a.suspendedIds, ...b.suspendedIds])] : prefs.suspendedIds,
+    rotation: prefs.rotation?.length ? prefs.rotation : a.rotation, skipTo: prefs.skipTo, prefsAt: Math.max(a.prefsAt || 0, b.prefsAt || 0),
+    seeded: [...new Set([...a.seeded, ...b.seeded])],
+  });
+}
+
+export const allExercises = d => [...BUILT_IN, ...d.customExercises];
+export const newExerciseId = d => Math.max(100000, ...d.customExercises.map(e => e.id)) + 1;
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+// What one card means in one deck: the deck's own numbers, or a sensible start from the card's dose.
+export function itemFor(deck, ex) {
+  const p = deck.plan?.[ex.id] || {}, dose = ex.dose || '', m = dose.match(/^(\d+)(?:\s*[–-]\s*\d+)?\s*sec/i), calm = ex.category === 'Warm-Up' || ex.category === 'Mobility';
+  const secs = 'secs' in p ? p.secs : p.reps ? 0 : m ? +m[1] : 0;
+  return { id: ex.id, sets: p.sets || (calm ? 1 : 3), reps: secs ? `${secs} s` : p.reps || dose.replace(/\s*reps?$/i, '') || 'as many as feels good', rest: p.rest ?? (calm ? 10 : ex.category === 'Strength' ? 90 : 45), secs };
+}
+export const minutes = items => Math.max(1, Math.round(items.reduce((n, i) => n + i.sets * ((i.secs || 35) + 5 + i.rest), 0) / 60));
+
+// The deck after the last one you did, going round the rotation.
+export function nextDeck(d) {
+  const has = id => d.decks.some(x => x.id === id && x.cardIds.length), rot = d.rotation.filter(has);
+  if (d.skipTo && has(d.skipTo)) return d.decks.find(x => x.id === d.skipTo);
+  if (!rot.length) return d.decks.find(x => x.cardIds.length) || null;
+  const last = [...d.history].reverse().find(h => rot.includes(h.deckId));
+  return d.decks.find(x => x.id === (last ? rot[(rot.indexOf(last.deckId) + 1) % rot.length] : rot[0]));
+}
+
+export function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const names = { name: 'name', exercise: 'name', category: 'category', upperbody: 'upper', upper: 'upper', 'upper body': 'upper', legs: 'legs', leg: 'legs', core: 'core', mobility: 'mobility', dose: 'dose', 'reps / time': 'dose', 'reps/time': 'dose', reps: 'dose', cue: 'cue', notes: 'cue', note: 'cue' };
+  const head = (rows.shift() || []).map(h => names[h.replace(/^\uFEFF/, '').trim().toLowerCase()]);
+  const yes = v => /^(1|true|yes|x|y)$/i.test((v || '').trim());
+  return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] || '']))).filter(o => o.name?.trim()).map(o => ({
+    name: o.name.trim(), category: CATEGORIES.includes(o.category) ? o.category : 'Warm-Up', upper: yes(o.upper), legs: yes(o.legs), core: yes(o.core), mobility: yes(o.mobility), dose: (o.dose || '').trim(), cue: (o.cue || '').trim() }));
+}
