@@ -4,6 +4,7 @@
 import { useEffect, useState } from '../vendor/preact-htm.js';
 
 const open = () => new Promise((ok, no) => {
+  setTimeout(() => no(new Error('no answer')), 3000); // some browsers block this storage without saying so
   const r = indexedDB.open('climber-clips', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('clips');
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);

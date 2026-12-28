@@ -43,6 +43,19 @@ function App() {
     busy.current = false;
   }
 
+  // Read a file made by this app (or for it) and add it to what is here.
+  async function importFile(f) {
+    say('Importing…');
+    let x, clips;
+    try { ({ clips, ...x } = JSON.parse(await f.text())); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; }
+    catch { return say("That file isn't from this app"); }
+    // Merging keeps the newer copy of a deck. But an empty deck here must never win over a full one from the file.
+    const empty = new Set(ref.current.decks.filter(k => !k.cardIds.length).map(k => k.id));
+    if (Array.isArray(x.decks)) x.decks = x.decks.map(k => (empty.has(k?.id) && k.cardIds?.length ? { ...k, updatedAt: Date.now() } : k));
+    change(o => st.merge(o, x)); // exercises first, so they are safe even if the videos fail
+    let n = 0, full = false; try { n = await saveClips(clips); } catch { full = true; }
+    go('today'); say(full ? "Imported, but the videos couldn't be saved here" : n ? `Imported with ${n} videos` : 'Imported and joined with what you had');
+  }
   const exs = useMemo(() => st.allExercises(d), [d.customExercises]), byId = useMemo(() => new Map(exs.map(e => [e.id, e])), [exs]);
   const itemsOf = deck => deck.cardIds.map(id => byId.get(id)).filter(Boolean).map(e => st.itemFor(deck, e));
   const setS = x => { st.session.save(x); setSess(x); };
@@ -62,7 +75,7 @@ function App() {
   }
   const days = new Set(d.history.map(x => dayKey(x.at))), m = monday();
   const week = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(m); t.setDate(t.getDate() + i); return days.has(t.toDateString()); });
-  const ctx = { d, change, say, exs, byId, itemsOf, saveDeck, start, week, drive, runSync, put, setS, session: s };
+  const ctx = { d, change, say, exs, byId, itemsOf, saveDeck, start, week, drive, runSync, importFile, put, setS, session: s };
 
   const [name, arg] = [route.split('-')[0], route.slice(route.indexOf('-') + 1)];
   if (name === 'workout' && s && s.items.every(i => byId.has(i.id))) return html`<${Workout} s=${s} setS=${setS} exOf=${id => byId.get(id)} onLeave=${() => go('today')} onFinish=${finish} /><${Toast} t=${toast} />`;
@@ -112,7 +125,7 @@ function Decks({ d, change, itemsOf, byId, saveDeck }) {
     <button class="go gap" onClick=${add}>New deck</button>`;
 }
 
-function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say }) {
+function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say, importFile }) {
   const deck = d.decks.find(x => x.id === arg), [open, setOpen] = useState(null);
   if (!deck) return html`<${Back} to="#decks" title="Decks" /><p class="empty">This deck is gone.</p>`;
   const items = itemsOf(deck), ids = items.map(i => i.id), inRot = d.rotation.includes(deck.id);
@@ -127,6 +140,7 @@ function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say }) {
         <${Step} label="Rest" value=${it.rest} show=${`${it.rest} s`} step=${15} max=${300} onChange=${v => plan(it.id, { rest: v })} />
         <div class="tools"><button class="ico" aria-label="Move up" disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label="Move down" disabled=${i === items.length - 1} onClick=${() => move(i, 1)}><${Icon} n="down" /></button>
         <button class="link" onClick=${() => plan(it.id, it.secs ? { secs: 0, reps: '10' } : { secs: 30, reps: '30 s' })}>${it.secs ? 'Count reps' : 'Use a timer'}</button><a class="link" href=${'#ex-' + it.id}>How to</a><button class="link" onClick=${() => { setOpen(null); saveDeck({ ...deck, cardIds: ids.filter(x => x !== it.id) }); }}>Remove</button></div></div>`}</div>`)}</div>
+    ${deck.daily && !items.length && html`<${ImportButton} load=${importFile} label="Import a routine from a file" />`}
     <a class="soft wide" href=${'#pick-' + deck.id}>Add or remove exercises</a>
     ${!deck.daily && html`<button class="soft wide" onClick=${() => change(o => ({ rotation: inRot ? o.rotation.filter(r => r !== deck.id) : [...o.rotation, deck.id] }), true)}>${inRot ? 'Take out of rotation' : 'Add to rotation'}</button>`}
     <div class="tools"><button class="plain" onClick=${() => { const c = { ...deck, id: st.uid(), name: deck.name + ' copy', ready: false, createdAt: Date.now() }; saveDeck(c); go('deck-' + c.id); }}>Copy this deck</button>
@@ -201,17 +215,16 @@ function History({ d, week, change }) {
       <${Sure} label="Delete" sure="Sure?" onYes=${() => change(o => ({ history: o.history.filter(h => h.id !== x.id), deleted: { ...o.deleted, ['h-' + x.id]: Date.now() } }))} /></div>`)}</div>${!l.length && html`<p class="empty">Your finished workouts will be listed here.</p>`}`;
 }
 
-function Setup({ d, drive, runSync, put, say, change }) {
+const ImportButton = ({ load, label = 'Import' }) => html`<label class="soft wide file">${label}<input id="f-json" type="file" accept="application/json,.json" onChange=${e => { const input = e.target, f = input.files[0]; if (f) load(f).then(() => { input.value = ''; }); }} /></label>`;
+function Setup({ d, drive, runSync, importFile }) {
   const save = (data, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   const backup = st.flag.get('backup-v1');
-  const load = async f => { say('Importing…'); try { const { clips, ...x } = JSON.parse(await f.text()); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; const m = st.merge(d, x); let n = 0, full = false; try { n = await saveClips(clips); } catch { full = true; }
-    change(() => m); say(full ? 'Imported, but there was no space for the videos' : n ? `Imported with ${n} videos` : 'Imported and joined with what you had'); } catch { say("That file isn't from this app"); } };
   return html`<${Back} to="#today" title="Today" /><h1 class="title">Settings</h1>
     <h2>Google Drive</h2><p class="sub">${drive.busy ? 'Syncing…' : drive.err || (!drive.on ? 'Not connected. Connect it to keep your data safe and share it between devices.' : drive.dirty ? 'There are changes that are not on Drive yet.' : 'Connected. Everything is saved.')}</p>
     <button class="go" disabled=${drive.busy} onClick=${() => runSync(!drive.on)}>${drive.on ? 'Sync now' : 'Connect Google Drive'}</button>
     <h2>Your data as a file</h2><p class="sub">Importing adds to what you have. It doesn't replace it.</p>
     <button class="soft wide" onClick=${() => save({ ...d, exportedAt: new Date().toISOString() }, 'climber-training-data.json')}>Export</button>
-    <label class="soft wide file">Import<input id="f-json" type="file" accept="application/json,.json" onChange=${e => { const input = e.target, f = input.files[0]; if (f) load(f).then(() => { input.value = ''; }); }} /></label>
+    <${ImportButton} load=${importFile} />
     ${backup && html`<h2>Old version</h2><p class="sub">A copy of your data from before the redesign.</p><button class="soft wide" onClick=${() => save(JSON.parse(backup), 'climber-training-before-redesign.json')}>Download the copy</button>`}`;
 }
 
