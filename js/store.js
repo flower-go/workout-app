@@ -78,12 +78,17 @@ export function merge(a, b) {
   });
 }
 
+// Rest cards: a deck may hold several, so there are 99 of them, each with its own id and its own time in the deck's plan.
+// They are not exercises: they are not in the library, not counted, and not saved in the history.
+export const RESTS = Array.from({ length: 99 }, (_, i) => ({ id: 900001 + i, name: 'Rest', rest: true }));
+export const freeRest = deck => RESTS.find(r => !deck.cardIds.includes(r.id));
 export const allExercises = d => [...BUILT_IN, ...d.customExercises];
 export const newExerciseId = d => Math.max(100000, ...d.customExercises.map(e => e.id)) + 1;
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 // What one card means in one deck: the deck's own numbers, or a sensible start from the card's dose.
 export function itemFor(deck, ex) {
+  if (ex.rest) { const secs = deck.plan?.[ex.id]?.secs || 60; return { id: ex.id, sets: 1, reps: `${secs} s`, rest: 0, secs, pause: true }; }
   const p = deck.plan?.[ex.id] || {}, dose = ex.dose || '', m = dose.match(/^(\d+)(?:\s*[–-]\s*\d+)?\s*sec/i), calm = ex.category === 'Warm-Up' || ex.category === 'Mobility';
   const secs = 'secs' in p ? p.secs : p.reps ? 0 : m ? +m[1] : 0;
   return { id: ex.id, sets: p.sets || (calm ? 1 : 3), reps: secs ? `${secs} s` : p.reps || dose.replace(/\s*reps?$/i, '') || 'as many as feels good', rest: p.rest ?? (calm ? 10 : ex.category === 'Strength' ? 90 : 45), secs };
