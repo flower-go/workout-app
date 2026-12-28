@@ -28,7 +28,7 @@ Try it on a computer: `python3 -m http.server` in this folder, then open http://
 
 ## Libraries
 
-Preact with htm (`vendor/`, Apache-2.0 and MIT) and the Archivo typeface (`fonts/`, SIL Open Font License).
+Preact with htm (`vendor/`, Apache-2.0 and MIT) and the Zen Kaku Gothic New typeface (`fonts/`, SIL Open Font License; cut down to Latin letters, with the missing Czech letters added and renamed Zen Kaku Climber).
 
 ## Videos
 

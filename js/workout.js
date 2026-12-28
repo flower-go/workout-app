@@ -1,5 +1,5 @@
 // Workout mode: one exercise at a time, a ring for the sets, a countdown for rests and holds.
-import { html, useEffect, useRef, useState, Pic, Ring, Show, hue, clock, Icon, RAINBOW } from './ui.js';
+import { html, useEffect, useRef, useState, Pic, Ring, Show, Digits, hue, clock, RAINBOW } from './ui.js';
 import { MOVES } from './poses.js';
 
 let audio;
@@ -49,10 +49,10 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
     <div class="bar"><span>Exercise ${s.i + 1} of ${s.items.length}</span><button class="link" onClick=${onLeave}>Leave</button></div>
     <div class="strip">${s.items.map((_, k) => html`<i key=${k} style=${k <= s.i ? `background:${hue(k)}` : ''}></i>`)}</div>
     <${Show} key=${ex.id} ex=${ex} off=${!!ph}><${Ring} parts=${parts}>${resting || ph?.k === 'ready'
-      ? html`<div class="count" role="timer"><b>${resting ? clock(left) : left}</b><span>${resting ? 'Rest' : 'Get ready'}</span></div>`
-      : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer">${left}</div>`}`}<//><//>
-    ${resting ? html`<div class="next"><${Pic} key=${ex.id} ex=${ex} color=${c} /><div><span>Next: ${it.sets > 1 ? `set ${setNo} of ${it.sets}, ` : ''}${reps}</span><b>${ex.name}</b></div></div>`
-      : html`<div class="what"><h1>${ex.name}</h1><p class="dose">${it.sets > 1 ? `Set ${setNo} of ${it.sets}: ` : ''}${reps}</p>
+      ? html`<div class="count" role="timer"><b><${Digits} t=${left < 60 ? left : clock(left)} /></b>${!resting && html`<span>Get ready</span>`}</div>`
+      : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer"><${Digits} t=${left} /></div>`}`}<//><//>
+    ${resting ? html`<div class="what"><h1>Rest</h1><p class="sub">Next: ${ex.name}</p><p class="sub">${it.sets > 1 ? `Set ${setNo} of ${it.sets}, ` : ''}${reps}</p></div>`
+      : html`<div class="what"><h1>${ex.name}</h1><p class="dose">${reps}</p>${it.sets > 1 && html`<p class="sub">Set ${setNo} of ${it.sets}</p>`}
         <details key=${ex.id}><summary>How to do it</summary>${ex.how ? html`<ol>${ex.how.map(t => html`<li>${t}</li>`)}</ol>` : ''}${ex.cue && html`<p>${ex.cue}</p>`}</details></div>`}
     <div class="foot">${resting
       ? html`<div class="two"><button class="soft" onClick=${() => setS({ ...s, phase: { ...ph, end: ph.end + 30000, total: ph.total + 30 } })}>+30 s</button><button class="go" onClick=${() => setS({ ...s, phase: null })}>Skip rest</button></div>`
@@ -66,7 +66,7 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
 export function Done({ entry, week, children, onClose }) {
   const n = entry.items.filter(x => x[1] > 0).length, nth = week.filter(Boolean).length;
   const pic = [...entry.items].reverse().find(x => x[1] > 0 && MOVES[x[0]]);
-  return html`<main class="work"><h1 class="big">Done.</h1>
+  return html`<main class="work mid"><h1 class="big">Done.</h1>
     <${Ring} parts=${RAINBOW.map((c, i) => [i / 6, (i + 1) / 6 + 0.001, c])}><${Pic} ex=${{ id: pic ? pic[0] : 34, name: '' }} color="var(--ink)" moving /><//>
     <p class="dose">${n} ${n === 1 ? 'exercise' : 'exercises'} in ${entry.mins} min. ${nth > 1 ? `You trained on ${nth} days this week.` : 'First workout this week.'}</p>
     ${children}<div class="foot"><button class="go" onClick=${onClose}>Close</button></div></main>`;

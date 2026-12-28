@@ -5,6 +5,7 @@ import { draw, still, boxOf } from './figure.js';
 import { have, useClip } from './clips.js';
 
 export const RAINBOW = ['#FF4B3E', '#FF9500', '#F5BE00', '#1FB866', '#2F7BFF', '#9A4DFF'];
+export const dayHue = () => hue((new Date().getDay() + 6) % 7); // the one colour of the day, for every screen except the workout
 export const hue = i => RAINBOW[((i % 6) + 6) % 6];
 // Private exercises bring their own movement (ex.move) from your data instead of poses.js.
 // It ends up in the page as SVG, so only numbers and plain lower-case words are let through.
@@ -14,9 +15,10 @@ const moveOf = ex => MOVES[ex.id] || (Array.isArray(ex.move?.seq) && plain(ex.mo
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // The picture of an exercise: your photo, the drawn figure, or its first letter if it has neither.
-export function Pic({ ex, color = hue(ex.id), moving, cls = '' }) {
+// solo leaves out the faint second position.
+export function Pic({ ex, color = hue(ex.id), moving, solo, cls = '' }) {
   const ref = useRef(), m = moveOf(ex);
-  const first = useMemo(() => (m && !ex.photo ? still(m) : ''), [ex.id, ex.photo]);
+  const first = useMemo(() => (m && !ex.photo ? still(solo ? { ...m, ghost: false } : m) : ''), [ex.id, ex.photo, solo]);
   useEffect(() => {
     if (!moving || !m || ex.photo || calm.matches) return;
     let id, last = 0; const t0 = performance.now();
@@ -29,12 +31,13 @@ export function Pic({ ex, color = hue(ex.id), moving, cls = '' }) {
   return html`<svg ref=${ref} class=${'pic fig ' + cls} viewBox=${boxOf(m)} style=${`--c:${color}`} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: first }}></svg>`;
 }
 
-// The drawing (children), with your video one tap away if this exercise has one. Every exercise starts with the drawing.
+// The drawing (children). If this exercise has your video, a tap switches between the two. It always starts with the drawing.
 export function Show({ ex, off, children }) {
   const [film, set] = useState(false), url = useClip(film ? ex.id : null);
   if (!have.has(ex.id) || off) return children;
-  return html`${film ? html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay=${!calm.matches} controls=${calm.matches} aria-label=${`Video: ${ex.name}`}></video>`}</div>` : children}
-    <button class="link flip" onClick=${() => set(!film)}>${film ? 'Back to the drawing' : 'Not clear? Show video'}</button>`;
+  return html`<button class="tap" aria-label=${film ? 'Back to the drawing' : `Show the video: ${ex.name}`} onClick=${() => set(!film)}><span class="stage">
+    ${film ? html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay></video>`}</div>`
+      : html`${children}<span class="play"><svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14"><path d="M0 0l12 7-12 7z" /></svg></span>`}</span></button>`;
 }
 
 // The ring. parts: [from, to, colour] with positions from 0 to 1, clockwise from the top.
@@ -47,7 +50,7 @@ export function Ring({ parts, children }) {
 }
 
 const ICONS = { today: 'M4 11l8-7 8 7v9H4z', decks: 'M4 7h12v13H4zM8 7V4h12v13h-4', exercises: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10',
-  back: 'M15 4l-8 8 8 8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', x: 'M5 5l14 14M19 5L5 19', gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6', plus: 'M12 4v16M4 12h16', check: 'M4 12l6 6L20 6' };
+  back: 'M15 4l-8 8 8 8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', x: 'M5 5l14 14M19 5L5 19', more: 'M6 9l6 6 6-6', gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6', plus: 'M12 4v16M4 12h16', check: 'M4 12l6 6L20 6' };
 export const Icon = ({ n, s = 22 }) => html`<svg class="icon" aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24"><path d=${ICONS[n]} /></svg>`;
 
 export const Back = ({ to, title }) => html`<a class="back" href=${to}><${Icon} n="back" /> ${title}</a>`;
@@ -61,5 +64,7 @@ export function Sure({ label, sure, onYes }) {
 export const Step = ({ label, value, show, onChange, step = 1, min = 0, max = 99 }) => html`<div class="step"><span>${label}</span>
   <button aria-label=${`Less: ${label}`} disabled=${value <= min} onClick=${() => onChange(Math.max(min, value - step))}>−</button><b>${show ?? value}</b>
   <button aria-label=${`More: ${label}`} disabled=${value >= max} onClick=${() => onChange(Math.min(max, value + step))}>+</button></div>`;
+// Every digit gets the same width, so a countdown doesn't jump from side to side.
+export const Digits = ({ t }) => [...String(t)].map((x, i) => (x === ':' ? x : html`<span key=${i} class="d">${x}</span>`));
 export const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export { h, html, useEffect, useRef, useState, useMemo };
