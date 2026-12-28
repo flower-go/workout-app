@@ -1,5 +1,5 @@
 // Workout mode: one exercise at a time, a ring for the sets, a countdown for rests and holds.
-import { html, useEffect, useRef, useState, Pic, Ring, hue, clock, Icon, RAINBOW } from './ui.js';
+import { html, useEffect, useRef, useState, Pic, Ring, Show, hue, clock, Icon, RAINBOW } from './ui.js';
 import { MOVES } from './poses.js';
 
 let audio;
@@ -48,9 +48,9 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
   return html`<main class="work">
     <div class="bar"><span>Exercise ${s.i + 1} of ${s.items.length}</span><button class="link" onClick=${onLeave}>Leave</button></div>
     <div class="strip">${s.items.map((_, k) => html`<i key=${k} style=${k <= s.i ? `background:${hue(k)}` : ''}></i>`)}</div>
-    <${Ring} parts=${parts}>${resting || ph?.k === 'ready'
+    <${Show} ex=${ex} off=${!!ph}><${Ring} parts=${parts}>${resting || ph?.k === 'ready'
       ? html`<div class="count" role="timer"><b>${resting ? clock(left) : left}</b><span>${resting ? 'Rest' : 'Get ready'}</span></div>`
-      : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer">${left}</div>`}`}<//>
+      : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer">${left}</div>`}`}<//><//>
     ${resting ? html`<div class="next"><${Pic} key=${ex.id} ex=${ex} color=${c} /><div><span>Next: ${it.sets > 1 ? `set ${setNo} of ${it.sets}, ` : ''}${reps}</span><b>${ex.name}</b></div></div>`
       : html`<div class="what"><h1>${ex.name}</h1><p class="dose">${it.sets > 1 ? `Set ${setNo} of ${it.sets}: ` : ''}${reps}</p>
         <details key=${ex.id}><summary>How to do it</summary>${ex.how ? html`<ol>${ex.how.map(t => html`<li>${t}</li>`)}</ol>` : ''}${ex.cue && html`<p>${ex.cue}</p>`}</details></div>`}

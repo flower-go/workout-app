@@ -28,3 +28,7 @@ Try it on a computer: `python3 -m http.server` in this folder, then open http://
 ## Libraries
 
 Preact with htm (`vendor/`, Apache-2.0 and MIT) and the Archivo typeface (`fonts/`, SIL Open Font License).
+
+## Videos
+
+An import file can carry short clips: `"clips": { "<exercise id>": "data:video/mp4;base64,…" }`. They are kept in the browser's IndexedDB on that one device (`js/clips.js`), are not sent to Google Drive and are not part of an export, so keep the file.

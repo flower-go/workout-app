@@ -1,10 +1,11 @@
 // The app itself: which screen is open, what the data is, and how it changes.
 import { render } from '../vendor/preact-htm.js';
-import { html, useEffect, useRef, useState, useMemo, Pic, Icon, Back, Sure, Step, hue } from './ui.js';
+import { html, useEffect, useRef, useState, useMemo, Pic, Show, Icon, Back, Sure, Step, hue } from './ui.js';
 import { CATEGORIES, TRAINS } from './exercises.js';
 import * as st from './store.js';
 import { sync } from './drive.js';
 import { Workout, Done } from './workout.js';
+import { ready, saveClips, dropClip } from './clips.js';
 
 const count = n => `${n} ${n === 1 ? 'exercise' : 'exercises'}`, dayKey = t => new Date(t).toDateString();
 const monday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
@@ -21,7 +22,8 @@ function App() {
   const [toast, setToast] = useState(''), [drive, setDrive] = useState({ on: !!st.flag.get('driveFileId'), dirty: !!st.flag.get('dirty'), busy: false, err: '' });
   const ref = useRef(d); ref.current = d;
   const busy = useRef(false);
-  const say = t => { setToast(t); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 2600); };
+  const timer = useRef(); // kept between renders, so a new message always cancels the old one's timer
+  const say = t => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 2600); };
   const put = next => { ref.current = next; setD(next); if (!st.saveAll(next)) say('This phone has no space left for the app. Remove some photos.'); };
 
   // Every change goes through here: save on the phone, then try Drive.
@@ -159,14 +161,14 @@ function Exercise({ d, arg, byId, change, saveDeck, say }) {
   const own = d.customExercises.some(x => x.id === e.id), hid = d.suspendedIds.includes(e.id), i = CATEGORIES.indexOf(e.category);
   const trains = TRAINS.filter(([k]) => e[k]).map(x => x[1].toLowerCase()).join(', ');
   return html`<button class="back" onClick=${() => (history.length > 1 ? history.back() : go('exercises'))}><${Icon} n="back" /> Back</button>
-    <${Pic} ex=${e} color=${hue(i * 2)} moving cls="hero" />
+    <${Show} ex=${e}><${Pic} ex=${e} color=${hue(i * 2)} moving cls="hero" /><//>
     <h1 class="title">${e.name}</h1><p class="dose">${e.dose}</p><p class="sub">${e.category}${trains && `, trains ${trains}`}</p>
     ${e.how?.length > 0 && html`<h2>How to do it</h2><ol class="how">${e.how.map(t => html`<li>${t}</li>`)}</ol>`}
     ${e.cue && html`<h2>Keep in mind</h2><ul class="how">${e.cue.split(';').map(t => t.trim()).filter(Boolean).map(t => html`<li>${t[0].toUpperCase() + t.slice(1)}</li>`)}</ul>`}
     <h2>Not sure?</h2><div class="tools">${e.link && html`<a class="plain" href=${e.link} target="_blank" rel="noopener">See it on ${new URL(e.link).hostname.replace(/^(www|au|library)\./, '')}</a>`}<a class="plain" href=${'https://www.youtube.com/results?search_query=' + encodeURIComponent(e.name.replace(/→/g, 'to') + ' exercise')} target="_blank" rel="noopener">Find a video</a></div>
     <h2>In your decks</h2><div class="chips wrap">${d.decks.map(x => { const on = x.cardIds.includes(e.id); return html`<button key=${x.id} aria-pressed=${on} onClick=${() => saveDeck({ ...x, cardIds: on ? x.cardIds.filter(c => c !== e.id) : [...x.cardIds, e.id] })}>${x.name}</button>`; })}</div>
     <div class="tools gap">${own && html`<a class="plain" href=${'#edit-' + e.id}>Edit</a>`}<button class="plain" onClick=${() => { change(o => ({ suspendedIds: hid ? o.suspendedIds.filter(x => x !== e.id) : [...o.suspendedIds, e.id] }), true); say(hid ? 'Shown again' : 'Hidden from the list'); }}>${hid ? 'Show again' : 'Hide from list'}</button>
-    ${own && html`<${Sure} label="Delete" sure="Tap again to delete" onYes=${() => { change(o => ({ customExercises: o.customExercises.filter(x => x.id !== e.id), decks: o.decks.map(k => (k.cardIds.includes(e.id) ? { ...k, cardIds: k.cardIds.filter(c => c !== e.id), updatedAt: Date.now() } : k)), deleted: { ...o.deleted, ['ex-' + e.id]: Date.now() } })); say('Exercise deleted'); go('exercises'); }} />`}</div>`;
+    ${own && html`<${Sure} label="Delete" sure="Tap again to delete" onYes=${() => { change(o => ({ customExercises: o.customExercises.filter(x => x.id !== e.id), decks: o.decks.map(k => (k.cardIds.includes(e.id) ? { ...k, cardIds: k.cardIds.filter(c => c !== e.id), updatedAt: Date.now() } : k)), deleted: { ...o.deleted, ['ex-' + e.id]: Date.now() } })); dropClip(e.id); say('Exercise deleted'); go('exercises'); }} />`}</div>`;
 }
 
 // Photos are made small before saving, because the phone keeps only about 5 MB for the whole app.
@@ -202,7 +204,8 @@ function History({ d, week, change }) {
 function Setup({ d, drive, runSync, put, say, change }) {
   const save = (data, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   const backup = st.flag.get('backup-v1');
-  const load = async f => { try { const x = JSON.parse(await f.text()); if (!x || typeof x !== 'object' || !['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; const m = st.merge(d, x); change(() => m); say('Imported and joined with what you had'); } catch { say("That file isn't from this app"); } };
+  const load = async f => { say('Importing…'); try { const { clips, ...x } = JSON.parse(await f.text()); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; const m = st.merge(d, x); let n = 0, full = false; try { n = await saveClips(clips); } catch { full = true; }
+    change(() => m); say(full ? 'Imported, but there was no space for the videos' : n ? `Imported with ${n} videos` : 'Imported and joined with what you had'); } catch { say("That file isn't from this app"); } };
   return html`<${Back} to="#today" title="Today" /><h1 class="title">Settings</h1>
     <h2>Google Drive</h2><p class="sub">${drive.busy ? 'Syncing…' : drive.err || (!drive.on ? 'Not connected. Connect it to keep your data safe and share it between devices.' : drive.dirty ? 'There are changes that are not on Drive yet.' : 'Connected. Everything is saved.')}</p>
     <button class="go" disabled=${drive.busy} onClick=${() => runSync(!drive.on)}>${drive.on ? 'Sync now' : 'Connect Google Drive'}</button>
@@ -212,5 +215,5 @@ function Setup({ d, drive, runSync, put, say, change }) {
     ${backup && html`<h2>Old version</h2><p class="sub">A copy of your data from before the redesign.</p><button class="soft wide" onClick=${() => save(JSON.parse(backup), 'climber-training-before-redesign.json')}>Download the copy</button>`}`;
 }
 
-render(html`<${App} />`, document.getElementById('root'));
+ready.then(() => render(html`<${App} />`, document.getElementById('root')));
 if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -2,6 +2,7 @@
 import { h, html, useEffect, useRef, useState, useMemo } from '../vendor/preact-htm.js';
 import { MOVES } from './poses.js';
 import { draw, still, boxOf } from './figure.js';
+import { have, useClip } from './clips.js';
 
 export const RAINBOW = ['#FF4B3E', '#FF9500', '#F5BE00', '#1FB866', '#2F7BFF', '#9A4DFF'];
 export const hue = i => RAINBOW[((i % 6) + 6) % 6];
@@ -26,6 +27,17 @@ export function Pic({ ex, color = hue(ex.id), moving, cls = '' }) {
   if (ex.photo) return html`<img class=${'pic ' + cls} src=${ex.photo} alt="" />`;
   if (!m) return html`<div class=${'pic letter ' + cls} aria-hidden="true" style=${`--c:${color}`}>${ex.name.trim()[0]?.toUpperCase()}</div>`;
   return html`<svg ref=${ref} class=${'pic fig ' + cls} viewBox=${boxOf(m)} style=${`--c:${color}`} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: first }}></svg>`;
+}
+
+// Your video if this exercise has one, otherwise (or when you switch) whatever is passed in as children: the drawing.
+// The choice between video and drawing is remembered for all exercises.
+const saved = () => { try { return localStorage.getItem('climber:show') !== 'drawing'; } catch { return true; } };
+export function Show({ ex, off, children }) {
+  const [film, set] = useState(saved), url = useClip(ex.id);
+  if (!have.has(ex.id) || off) return children;
+  const flip = () => { set(!film); try { localStorage.setItem('climber:show', film ? 'drawing' : 'video'); } catch { /* private mode */ } };
+  return html`${film ? html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay=${!calm.matches} controls=${calm.matches} aria-label=${`Video: ${ex.name}`}></video>`}</div>` : children}
+    <button class="link flip" onClick=${flip}>${film ? 'Show drawing' : 'Show video'}</button>`;
 }
 
 // The ring. parts: [from, to, colour] with positions from 0 to 1, clockwise from the top.
