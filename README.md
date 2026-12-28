@@ -18,12 +18,13 @@ Try it on a computer: `python3 -m http.server` in this folder, then open http://
 | `js/poses.js`, `js/figure.js` | The pictures: poses as numbers, and the code that draws them |
 | `js/ui.js`, `css/style.css` | Shared pieces and the look |
 
-## Four ideas worth knowing
+## Five ideas worth knowing
 
 1. **State down, changes up.** `App` holds all data in `d`. A screen gets `d` and calls `change(...)`. It never edits data itself, so there is one place that saves and syncs. This is the core idea of React; the app uses Preact, a tiny version with the same way of writing components.
 2. **Data and drawing are separate.** A pose only says where hips, hands and feet are. `solve()` works out elbows and knees from the length of the bones (two-bone inverse kinematics). To add a movement, write two poses in `poses.js` under the exercise's id.
 3. **Sync is a merge.** Phone and Drive are joined by id and the newer edit wins. Deleted things leave a note in `deleted`, otherwise they would come back from the other copy.
-4. **Ids never change.** Decks point to exercises by id: 1–65 original, from 1001 newer built-in, from 100001 your own (older ones of yours keep their number).
+4. **Missing means default.** A deck keeps its category in `cat`. If it has none, or the category was deleted, `catOf()` puts it where it was before categories existed. So old data needs no conversion and no deck can disappear.
+5. **Ids never change.** Decks point to exercises by id: 1–65 original, from 1001 newer built-in, from 100001 your own (older ones of yours keep their number).
 
 ## Libraries
 
