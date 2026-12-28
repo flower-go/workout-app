@@ -175,7 +175,7 @@ function Exercise({ d, arg, byId, change, saveDeck, say }) {
   const own = d.customExercises.some(x => x.id === e.id), hid = d.suspendedIds.includes(e.id), i = CATEGORIES.indexOf(e.category);
   const trains = TRAINS.filter(([k]) => e[k]).map(x => x[1].toLowerCase()).join(', ');
   return html`<button class="back" onClick=${() => (history.length > 1 ? history.back() : go('exercises'))}><${Icon} n="back" /> Back</button>
-    <${Show} ex=${e}><${Pic} ex=${e} color=${hue(i * 2)} moving cls="hero" /><//>
+    <${Show} ex=${e} color=${hue(i * 2)}><${Pic} ex=${e} color=${hue(i * 2)} moving cls="hero" /><//>
     <h1 class="title">${e.name}</h1><p class="dose">${e.dose}</p><p class="sub">${e.category}${trains && `, trains ${trains}`}</p>
     ${e.how?.length > 0 && html`<h2>How to do it</h2><ol class="how">${e.how.map(t => html`<li>${t}</li>`)}</ol>`}
     ${e.cue && html`<h2>Keep in mind</h2><ul class="how">${e.cue.split(';').map(t => t.trim()).filter(Boolean).map(t => html`<li>${t[0].toUpperCase() + t.slice(1)}</li>`)}</ul>`}

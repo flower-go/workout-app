@@ -29,15 +29,12 @@ export function Pic({ ex, color = hue(ex.id), moving, cls = '' }) {
   return html`<svg ref=${ref} class=${'pic fig ' + cls} viewBox=${boxOf(m)} style=${`--c:${color}`} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: first }}></svg>`;
 }
 
-// Your video if this exercise has one, otherwise (or when you switch) whatever is passed in as children: the drawing.
-// The choice between video and drawing is remembered for all exercises.
-const saved = () => { try { return localStorage.getItem('climber:show') !== 'drawing'; } catch { return true; } };
-export function Show({ ex, off, children }) {
-  const [film, set] = useState(saved), url = useClip(ex.id);
+// Your video with the moving drawing under it. Without a video (or during a countdown) it shows its children instead.
+export function Show({ ex, color, off, children }) {
+  const url = useClip(ex.id);
   if (!have.has(ex.id) || off) return children;
-  const flip = () => { set(!film); try { localStorage.setItem('climber:show', film ? 'drawing' : 'video'); } catch { /* private mode */ } };
-  return html`${film ? html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay=${!calm.matches} controls=${calm.matches} aria-label=${`Video: ${ex.name}`}></video>`}</div>` : children}
-    <button class="link flip" onClick=${flip}>${film ? 'Show drawing' : 'Show video'}</button>`;
+  return html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay=${!calm.matches} controls=${calm.matches} aria-label=${`Video: ${ex.name}`}></video>`}</div>
+    <${Pic} key=${ex.id} ex=${ex} color=${color} moving cls="under" />`;
 }
 
 // The ring. parts: [from, to, colour] with positions from 0 to 1, clockwise from the top.

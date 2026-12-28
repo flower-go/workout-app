@@ -48,7 +48,7 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
   return html`<main class="work">
     <div class="bar"><span>Exercise ${s.i + 1} of ${s.items.length}</span><button class="link" onClick=${onLeave}>Leave</button></div>
     <div class="strip">${s.items.map((_, k) => html`<i key=${k} style=${k <= s.i ? `background:${hue(k)}` : ''}></i>`)}</div>
-    <${Show} ex=${ex} off=${!!ph}><${Ring} parts=${parts}>${resting || ph?.k === 'ready'
+    <${Show} ex=${ex} color=${c} off=${!!ph}><${Ring} parts=${parts}>${resting || ph?.k === 'ready'
       ? html`<div class="count" role="timer"><b>${resting ? clock(left) : left}</b><span>${resting ? 'Rest' : 'Get ready'}</span></div>`
       : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer">${left}</div>`}`}<//><//>
     ${resting ? html`<div class="next"><${Pic} key=${ex.id} ex=${ex} color=${c} /><div><span>Next: ${it.sets > 1 ? `set ${setNo} of ${it.sets}, ` : ''}${reps}</span><b>${ex.name}</b></div></div>`
