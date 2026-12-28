@@ -6,12 +6,23 @@ import { READY, START_ROTATION, RETIRED } from './decks.js';
 const OLD = ['decks', 'completions', 'customExercises', 'suspendedIds'];
 const read = (k, d) => { try { const v = localStorage.getItem('climber:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem('climber:' + k, JSON.stringify(v)); return true; } catch { return false; } };
-const blank = () => ({ decks: [], completions: {}, customExercises: [], suspendedIds: [], history: [], rotation: [], deleted: {}, prefsAt: 0, seeded: [] });
+const blank = () => ({ decks: [], completions: {}, customExercises: [], suspendedIds: [], history: [], rotation: [], deleted: {}, prefsAt: 0, seeded: [], categories: [], catsAt: 0 });
+
+// Categories group the decks on the Decks screen. These three are always there (they can be renamed and moved);
+// your own have a random id. The order of the list is the order on the screen; catsAt is when it last changed.
+const CATS = [{ id: 'daily', name: 'Daily routines', updatedAt: 0 }, { id: 'mine', name: 'Your decks', updatedAt: 0 }, { id: 'strength', name: 'Strength', updatedAt: 0 }];
+export const ownCat = c => !CATS.some(x => x.id === c.id);
+// A deck without a category, or with one that was deleted, goes where it was before categories existed. So no deck can get lost.
+export const catOf = (d, deck) => (d.categories.some(c => c.id === deck.cat) ? deck.cat : deck.daily ? 'daily' : deck.ready ? 'strength' : 'mine');
+// Decks in this category get a button at the top of Today and stay out of the rotation.
+export const isDaily = (d, deck) => catOf(d, deck) === 'daily';
 
 // Fill in what is missing and add ready-made decks once. Never touches decks that are already there.
 export function normalise(raw) {
   const d = { ...blank(), ...raw };
   for (const k of ['decks', 'customExercises', 'suspendedIds', 'history', 'rotation', 'seeded']) if (!Array.isArray(d[k])) d[k] = [];
+  const seen = new Set();
+  d.categories = [...(Array.isArray(d.categories) ? d.categories : []), ...CATS].filter(c => c && typeof c.id === 'string' && typeof c.name === 'string' && !seen.has(c.id) && seen.add(c.id));
   d.rotation = d.rotation.filter(id => !RETIRED.includes(id));
   if (RETIRED.includes(d.skipTo)) d.skipTo = null;
   d.decks = d.decks.filter(x => x && x.id && !RETIRED.includes(x.id)).map(x => (x.ready && !x.updatedAt && READY.find(r => r.id === x.id)) || ({ plan: {}, updatedAt: x.createdAt || 0, ...x, cardIds: Array.isArray(x.cardIds) ? x.cardIds : [] }));
@@ -52,9 +63,13 @@ export function merge(a, b) {
     return [...m.values()].filter(it => !(deleted[prefix + it.id] >= (it.updatedAt || 0) && deleted[prefix + it.id]));
   };
   const prefs = (b.prefsAt || 0) > (a.prefsAt || 0) ? b : a, both = (a.prefsAt || 0) === 0 && (b.prefsAt || 0) === 0;
+  // A newer copy of a deck may come from a file that knows nothing about categories. Then the deck stays in the one you chose.
+  const cats = new Map([...b.decks, ...a.decks].filter(x => x?.cat).map(x => [x.id, x.cat]));
+  const [first, second] = (b.catsAt || 0) > (a.catsAt || 0) ? [b, a] : [a, b]; // the side reordered last decides the order
   return normalise({
     ...b, ...a, deleted,
-    decks: join(a.decks, b.decks, ''), customExercises: join(a.customExercises, b.customExercises, 'ex-'),
+    decks: join(a.decks, b.decks, '').map(x => (x.cat || !cats.has(x.id) ? x : { ...x, cat: cats.get(x.id) })), customExercises: join(a.customExercises, b.customExercises, 'ex-'),
+    categories: join(first.categories, second.categories, 'cat-'), catsAt: Math.max(a.catsAt || 0, b.catsAt || 0),
     history: join(a.history, b.history, 'h-').sort((p, q) => p.at - q.at),
     completions: { ...b.completions, ...a.completions },
     suspendedIds: both ? [...new Set([...a.suspendedIds, ...b.suspendedIds])] : prefs.suspendedIds,
@@ -77,9 +92,9 @@ export const minutes = items => Math.max(1, Math.round(items.reduce((n, i) => n 
 
 // The deck after the last one you did, going round the rotation.
 export function nextDeck(d) {
-  const has = id => d.decks.some(x => x.id === id && x.cardIds.length), rot = d.rotation.filter(has);
+  const has = id => d.decks.some(x => x.id === id && x.cardIds.length && !isDaily(d, x)), rot = d.rotation.filter(has);
   if (d.skipTo && has(d.skipTo)) return d.decks.find(x => x.id === d.skipTo);
-  if (!rot.length) return d.decks.find(x => x.cardIds.length && !x.daily) || null;
+  if (!rot.length) return d.decks.find(x => x.cardIds.length && !isDaily(d, x)) || null;
   const last = [...d.history].reverse().find(h => rot.includes(h.deckId));
   return d.decks.find(x => x.id === (last ? rot[(rot.indexOf(last.deckId) + 1) % rot.length] : rot[0]));
 }

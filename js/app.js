@@ -44,11 +44,10 @@ function App() {
   }
 
   // Read a file made by this app (or for it) and add it to what is here.
-  const importFile = async f => importText(await f.text());
-  async function importText(text) {
+  async function importFile(f) {
     say('Importing…');
     let x, clips;
-    try { ({ clips, ...x } = JSON.parse(text)); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; }
+    try { ({ clips, ...x } = JSON.parse(await f.text())); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; }
     catch { return say("That isn't data from this app"); }
     // Merging keeps the newer copy of a deck. But an empty deck here must never win over a full one from the file.
     const empty = new Set(ref.current.decks.filter(k => !k.cardIds.length).map(k => k.id));
@@ -76,13 +75,13 @@ function App() {
   }
   const days = new Set(d.history.map(x => dayKey(x.at))), m = monday();
   const week = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(m); t.setDate(t.getDate() + i); return days.has(t.toDateString()); });
-  const ctx = { d, change, say, exs, byId, itemsOf, saveDeck, start, week, drive, runSync, importFile, importText, put, setS, session: s };
+  const ctx = { d, change, say, exs, byId, itemsOf, saveDeck, start, week, drive, runSync, importFile, put, setS, session: s };
 
   const [name, arg] = [route.split('-')[0], route.slice(route.indexOf('-') + 1)];
   if (name === 'workout' && s && s.items.every(i => byId.has(i.id))) return html`<${Workout} s=${s} setS=${setS} exOf=${id => byId.get(id)} onLeave=${() => go('today')} onFinish=${finish} /><${Toast} t=${toast} />`;
   if (name === 'done' && entry) return html`<${Done} entry=${entry} week=${week} onClose=${() => go('today')}><${Week} week=${week} /><//>`;
-  const page = { decks: Decks, deck: Deck, pick: Pick, exercises: Exercises, ex: Exercise, edit: EditExercise, history: History, setup: Setup }[name] || Today;
-  const tab = { decks: 1, deck: 1, pick: 1, exercises: 2, ex: 2, edit: 2 }[name] || 0;
+  const page = { decks: Decks, deck: Deck, pick: Pick, exercises: Exercises, ex: Exercise, edit: EditExercise, cats: Categories, history: History, setup: Setup }[name] || Today;
+  const tab = { decks: 1, deck: 1, pick: 1, cats: 1, exercises: 2, ex: 2, edit: 2 }[name] || 0;
   return html`<main key=${route}><${page} ...${ctx} arg=${arg} /></main>
     <nav class="tabs">${['Today', 'Decks', 'Exercises'].map((t, i) => html`<a key=${t} href=${'#' + t.toLowerCase()} aria-current=${i === tab ? 'page' : null}><${Icon} n=${t.toLowerCase()} />${t}</a>`)}</nav><${Toast} t=${toast} />`;
 }
@@ -96,7 +95,7 @@ function Today({ d, change, itemsOf, byId, start, week, session, setS }) {
     <div class="actions"><button class="go" onClick=${() => go('workout')}>Continue workout</button><${Sure} label="Throw it away" sure="Tap again to throw it away" onYes=${() => setS(null)} /></div>`;
   if (!deck) return html`<h1 class="big">Pick a deck</h1><p class="sub">You have no deck with exercises yet.</p><a class="go" href="#decks">Go to decks</a>`;
   const all = itemsOf(deck), items = mode === 'easy' ? all.map(i => ({ ...i, sets: Math.min(i.sets, 2) })) : mode === 'one' ? [all.find(i => byId.get(i.id).category !== 'Warm-Up' && i.sets > 1) || all[0]].filter(Boolean) : all;
-  const daily = d.decks.filter(x => x.daily), isDaily = new Set(daily.map(x => x.id)), did = id => d.history.some(h => h.deckId === id && dayKey(h.at) === dayKey(Date.now()));
+  const daily = d.decks.filter(x => st.isDaily(d, x)), isDaily = new Set(daily.map(x => x.id)), did = id => d.history.some(h => h.deckId === id && dayKey(h.at) === dayKey(Date.now()));
   const last = d.history.filter(h => !isDaily.has(h.deckId)).at(-1), today = last && dayKey(last.at) === dayKey(Date.now());
   return html`<a class="corner" href="#setup" aria-label="Settings"><${Icon} n="gear" s=${26} /></a>
     ${daily.length > 0 && html`<div class="daily">${daily.map(x => html`<button key=${x.id} onClick=${() => (x.cardIds.length ? start(x) : go('deck-' + x.id))}>${x.name}<small>${did(x.id) && html`<${Icon} n="check" s=${15} />`}${!x.cardIds.length ? 'Choose exercises' : did(x.id) ? 'Done today' : `Start, ${st.minutes(itemsOf(x))} min`}</small></button>`)}</div>`}
@@ -104,14 +103,14 @@ function Today({ d, change, itemsOf, byId, start, week, session, setS }) {
     <h1 class="big">${deck.name}</h1>
     <p class="sub">${count(items.length)}, about ${st.minutes(items)} min</p>
     <div class="seg" role="group" aria-label="How much today">${[['full', 'Full'], ['easy', 'Easy day'], ['one', 'Just one']].map(([k, t]) => html`<button key=${k} aria-pressed=${mode === k} onClick=${() => setMode(k)}>${t}</button>`)}<button class="right" aria-expanded=${swap} onClick=${() => setSwap(!swap)}>Swap deck</button></div>
-    ${swap && html`<div class="swap">${d.decks.filter(x => x.cardIds.length && !x.daily && x.id !== deck.id).map(x => html`<button key=${x.id} onClick=${() => { change(() => ({ skipTo: x.id }), true); setSwap(false); }}>${x.name}</button>`)}</div>`}
+    ${swap && html`<div class="swap">${d.decks.filter(x => x.cardIds.length && !isDaily.has(x.id) && x.id !== deck.id).map(x => html`<button key=${x.id} onClick=${() => { change(() => ({ skipTo: x.id }), true); setSwap(false); }}>${x.name}</button>`)}</div>`}
     <div class="rows">${items.map((it, i) => html`<${Row} key=${it.id} ex=${byId.get(it.id)} i=${i} href=${'#ex-' + it.id} right=${it.sets > 1 ? `${it.sets} × ${it.reps}` : it.reps} />`)}</div>
     <a class="weeklink" href="#history"><${Week} week=${week} /></a>
     <div class="dock"><button class="go" disabled=${!items.length} onClick=${() => start(deck, mode)}>Start workout</button></div>`;
 }
 
 function Decks({ d, change, itemsOf, byId, saveDeck }) {
-  const mine = d.decks.filter(x => !x.ready && !x.daily), ready = d.decks.filter(x => x.ready && !x.daily), daily = d.decks.filter(x => x.daily), rot = d.rotation.map(id => d.decks.find(x => x.id === id)).filter(Boolean);
+  const rot = d.rotation.map(id => d.decks.find(x => x.id === id)).filter(x => x && !st.isDaily(d, x));
   const move = (i, by) => change(() => { const r = rot.map(x => x.id), [x] = r.splice(i, 1); r.splice(i + by, 0, x); return { rotation: r }; }, true);
   const list = l => html`<div class="rows">${l.map(x => { const its = itemsOf(x); return html`<a key=${x.id} class="row deck" href=${'#deck-' + x.id}><span class="n">${x.name}<small>${its.length ? `${count(its.length)}, about ${st.minutes(its)} min` : 'Empty. Open it to add exercises.'}</small></span><span class="mini">${its.filter(i => i.sets > 1).concat(its).slice(0, 3).map((i, k) => html`<${Pic} key=${k} ex=${byId.get(i.id)} color=${hue(k)} />`)}</span></a>`; })}</div>`;
   const add = () => { const x = { id: st.uid(), name: 'New deck', cardIds: [], plan: {}, createdAt: Date.now() }; saveDeck(x); go('deck-' + x.id); };
@@ -120,16 +119,30 @@ function Decks({ d, change, itemsOf, byId, saveDeck }) {
     <div class="rows">${rot.map((x, i) => html`<div key=${x.id} class="row"><span class="dotc" style=${`background:${hue(i)}`}></span><a class="n" href=${'#deck-' + x.id}>${x.name}</a>
       <button class="ico" aria-label=${`Move ${x.name} up`} disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label=${`Take ${x.name} out of rotation`} onClick=${() => change(o => ({ rotation: o.rotation.filter(r => r !== x.id) }), true)}><${Icon} n="x" /></button></div>`)}
       ${!rot.length && html`<p class="empty">Nothing here yet. Open a deck and add it to the rotation.</p>`}</div>
-    ${daily.length > 0 && html`<h2>Daily routines</h2>${list(daily)}`}
-    ${mine.length > 0 && html`<h2>Your decks</h2>${list(mine)}`}
-    ${ready.length > 0 && html`<h2>Strength</h2>${list(ready)}`}
-    <button class="go gap" onClick=${add}>New deck</button>`;
+    ${d.categories.map(c => { const l = d.decks.filter(x => st.catOf(d, x) === c.id); return (l.length > 0 || st.ownCat(c)) && html`<section key=${c.id}><h2>${c.name}</h2>${l.length ? list(l) : html`<p class="sub">No decks here yet. Open a deck to move it here.</p>`}</section>`; })}
+    <button class="go gap" onClick=${add}>New deck</button><a class="soft wide" href="#cats">Edit categories</a>`;
+}
+
+function Categories({ d, change, say }) {
+  const [fresh, setFresh] = useState(null), l = d.categories, stamp = Date.now;
+  const move = (i, by) => change(() => { const c = [...l], [x] = c.splice(i, 1); c.splice(i + by, 0, x); return { categories: c, catsAt: stamp() }; });
+  const rename = (c, input) => { const name = input.value.replace(/\s+/g, ' ').trim(); input.value = name || c.name; if (name && name !== c.name) change(o => ({ categories: o.categories.map(x => (x.id === c.id ? { ...x, name, updatedAt: stamp() } : x)) })); };
+  const add = () => { const c = { id: st.uid(), name: 'New category', updatedAt: stamp() }; change(o => ({ categories: [...o.categories, c], catsAt: stamp() })); setFresh(c.id); };
+  const remove = c => { change(o => ({ categories: o.categories.filter(x => x.id !== c.id), catsAt: stamp(), deleted: { ...o.deleted, ['cat-' + c.id]: stamp() } })); say('Category deleted. Your decks are safe'); };
+  useEffect(() => { if (fresh) document.getElementById('cat-' + fresh)?.select(); }, [fresh]); // ready to type its name
+  return html`<${Back} to="#decks" title="Decks" /><h1 class="title">Categories</h1><p class="sub">Tap a name to change it. To move a deck, open the deck and choose its category.</p>
+    <div class="rows">${l.map((c, i) => { const n = d.decks.filter(x => st.catOf(d, x) === c.id).length; return html`<div key=${c.id} class="row cat"><div class="n"><input id=${'cat-' + c.id} aria-label="Category name" value=${c.name} onKeyDown=${e => e.key === 'Enter' && e.target.blur()} onChange=${e => rename(c, e.target)} />
+      <small>${n ? `${n} ${n === 1 ? 'deck' : 'decks'}` : 'No decks'}${c.id === 'daily' && ', shown at the top of Today'}${st.ownCat(c) && html`<${Sure} label="Delete" sure="Tap again to delete" onYes=${() => remove(c)} />`}</small></div>
+      <button class="ico" aria-label=${`Move ${c.name} up`} disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label=${`Move ${c.name} down`} disabled=${i === l.length - 1} onClick=${() => move(i, 1)}><${Icon} n="down" /></button></div>`; })}</div>
+    <button class="go gap" onClick=${add}>New category</button>`;
 }
 
 function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say, importFile }) {
   const deck = d.decks.find(x => x.id === arg), [open, setOpen] = useState(null);
   if (!deck) return html`<${Back} to="#decks" title="Decks" /><p class="empty">This deck is gone.</p>`;
-  const items = itemsOf(deck), ids = items.map(i => i.id), inRot = d.rotation.includes(deck.id);
+  const items = itemsOf(deck), ids = items.map(i => i.id), inRot = d.rotation.includes(deck.id), daily = st.isDaily(d, deck);
+  // A daily routine can't be in the rotation as well, so moving a deck there takes it out.
+  const setCat = cat => { saveDeck({ ...deck, cat }); if (cat === 'daily' && inRot) change(o => ({ rotation: o.rotation.filter(r => r !== deck.id) }), true); };
   const plan = (id, o) => { const it = items.find(i => i.id === id); saveDeck({ ...deck, plan: { ...deck.plan, [id]: { sets: it.sets, reps: it.reps, rest: it.rest, secs: it.secs, ...o } } }); };
   const move = (i, by) => { const c = [...ids], [x] = c.splice(i, 1); c.splice(i + by, 0, x); saveDeck({ ...deck, cardIds: c }); };
   return html`<${Back} to="#decks" title="Decks" />
@@ -141,10 +154,12 @@ function Deck({ d, arg, change, itemsOf, byId, saveDeck, start, say, importFile 
         <${Step} label="Rest" value=${it.rest} show=${`${it.rest} s`} step=${15} max=${300} onChange=${v => plan(it.id, { rest: v })} />
         <div class="tools"><button class="ico" aria-label="Move up" disabled=${!i} onClick=${() => move(i, -1)}><${Icon} n="up" /></button><button class="ico" aria-label="Move down" disabled=${i === items.length - 1} onClick=${() => move(i, 1)}><${Icon} n="down" /></button>
         <button class="link" onClick=${() => plan(it.id, it.secs ? { secs: 0, reps: '10' } : { secs: 30, reps: '30 s' })}>${it.secs ? 'Count reps' : 'Use a timer'}</button><a class="link" href=${'#ex-' + it.id}>How to</a><button class="link" onClick=${() => { setOpen(null); saveDeck({ ...deck, cardIds: ids.filter(x => x !== it.id) }); }}>Remove</button></div></div>`}</div>`)}</div>
-    ${deck.daily && !items.length && html`<${ImportButton} load=${importFile} label="Import a routine from a file" />`}
+    ${daily && !items.length && html`<${ImportButton} load=${importFile} label="Import a routine from a file" />`}
     <a class="soft wide" href=${'#pick-' + deck.id}>Add or remove exercises</a>
-    ${!deck.daily && html`<button class="soft wide" onClick=${() => change(o => ({ rotation: inRot ? o.rotation.filter(r => r !== deck.id) : [...o.rotation, deck.id] }), true)}>${inRot ? 'Take out of rotation' : 'Add to rotation'}</button>`}
-    <div class="tools"><button class="plain" onClick=${() => { const c = { ...deck, id: st.uid(), name: deck.name + ' copy', ready: false, createdAt: Date.now() }; saveDeck(c); go('deck-' + c.id); }}>Copy this deck</button>
+    ${!daily && html`<button class="soft wide" onClick=${() => change(o => ({ rotation: inRot ? o.rotation.filter(r => r !== deck.id) : [...o.rotation, deck.id] }), true)}>${inRot ? 'Take out of rotation' : 'Add to rotation'}</button>`}
+    <label class="step gap"><span>Category</span><select id="deck-cat" value=${st.catOf(d, deck)} onChange=${e => setCat(e.target.value)}>${d.categories.map(c => html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>
+    ${daily && html`<p class="sub">Daily routines have their own button at the top of Today and stay out of the rotation.</p>`}
+    <div class="tools"><button class="plain" onClick=${() => { const c = { ...deck, cat: st.catOf(d, deck), id: st.uid(), name: deck.name + ' copy', ready: false, createdAt: Date.now() }; saveDeck(c); go('deck-' + c.id); }}>Copy this deck</button>
     <${Sure} label="Delete deck" sure="Tap again to delete" onYes=${() => { change(o => ({ decks: o.decks.filter(x => x.id !== deck.id), rotation: o.rotation.filter(x => x !== deck.id), skipTo: o.skipTo === deck.id ? null : o.skipTo, deleted: { ...o.deleted, [deck.id]: Date.now() } }), true); say('Deck deleted'); go('decks'); }} /></div>
     <div class="dock"><button class="go" disabled=${!items.length} onClick=${() => start(deck)}>Start workout</button></div>`;
 }
@@ -217,18 +232,7 @@ function History({ d, week, change }) {
 }
 
 const ImportButton = ({ load, label = 'Import' }) => html`<label class="soft wide file">${label}<input id="f-json" type="file" accept="application/json,.json" onChange=${e => { const input = e.target, f = input.files[0]; if (f) load(f).then(() => { input.value = ''; }); }} /></label>`;
-// Moving to another browser or to the installed app, for places where a file can't be saved.
-function Move({ d, say, importText }) {
-  const [show, setShow] = useState(''), [text, setText] = useState('');
-  const mine = () => JSON.stringify({ ...d, exportedAt: new Date().toISOString() });
-  const copy = async () => { try { await navigator.clipboard.writeText(mine()); say('Copied. Now paste it in the other app'); } catch { setShow('copy'); } };
-  return html`<h2>Move to another app or browser</h2><p class="sub">Copy here, then open Settings there and paste. Takes decks, exercises and training history, but not videos.</p>
-    <button class="soft wide" onClick=${copy}>Copy my data</button>
-    ${show === 'copy' && html`<div class="form"><label>Select all of this and copy it<textarea id="t-copy" readonly rows="4" value=${mine()} onFocus=${e => e.target.select()}></textarea></label></div>`}
-    <button class="soft wide" aria-expanded=${show === 'paste'} onClick=${() => setShow(show === 'paste' ? '' : 'paste')}>Paste data</button>
-    ${show === 'paste' && html`<div class="form"><label>Paste here<textarea id="t-paste" rows="4" value=${text} onInput=${e => setText(e.target.value)}></textarea></label><button class="go" disabled=${!text.trim()} onClick=${() => importText(text)}>Add this data</button></div>`}`;
-}
-function Setup({ d, drive, runSync, importFile, importText, say }) {
+function Setup({ d, drive, runSync, importFile }) {
   const save = (data, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   const backup = st.flag.get('backup-v1');
   return html`<${Back} to="#today" title="Today" /><h1 class="title">Settings</h1>
@@ -237,7 +241,6 @@ function Setup({ d, drive, runSync, importFile, importText, say }) {
     <h2>Your data as a file</h2><p class="sub">Importing adds to what you have. It doesn't replace it.</p>
     <button class="soft wide" onClick=${() => save({ ...d, exportedAt: new Date().toISOString() }, 'climber-training-data.json')}>Export</button>
     <${ImportButton} load=${importFile} />
-    <${Move} d=${d} say=${say} importText=${importText} />
     ${backup && html`<h2>Old version</h2><p class="sub">A copy of your data from before the redesign.</p><button class="soft wide" onClick=${() => save(JSON.parse(backup), 'climber-training-before-redesign.json')}>Download the copy</button>`}`;
 }
 
