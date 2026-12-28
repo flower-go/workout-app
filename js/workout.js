@@ -50,7 +50,7 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
   const parts = ph && ph.k !== 'ready' ? [[0, share, c]] : Array.from({ length: Math.min(done, it.sets) }, (_, k) => [k / it.sets + gap, (k + 1) / it.sets - gap, c]);
   const say = x => (/^[\d–-]+$/.test(x.reps) ? `${x.reps} reps` : x.reps), reps = say(it);
   const setNo = Math.min(done + 1, it.sets);
-  return html`<main class=${'work' + (resting ? ' rest' : '')}>
+  return html`<main class="work">
     <div class="bar"><span>Exercise ${nth} of ${real}</span><button class="link" onClick=${onLeave}>Leave</button></div>
     <div class="strip">${Array.from({ length: real }, (_, k) => html`<i key=${k} style=${k < nth ? `background:${hue(k)}` : ''}></i>`)}</div>
     <${Show} key=${ex.id} ex=${ex} off=${!!ph}>${resting ? html`<${Wreath} key="rest" grown=${1 - share}><div class="count" role="timer"><b><${Digits} t=${left < 60 ? left : clock(left)} /></b></div><//>` : html`<${Ring} key="work" parts=${parts}>${ph?.k === 'ready'
