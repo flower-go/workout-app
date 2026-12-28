@@ -1,7 +1,6 @@
 @font-face{font-family:Archivo;src:url(../fonts/archivo-latin-ext-standard-normal.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
 @font-face{font-family:Archivo;src:url(../fonts/archivo-latin-standard-normal.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2190-2193,U+2212}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#fff);--soft:light-dark(#efefef,#2a2a2a);--mute:light-dark(#595959,#b5b5b5);--far:light-dark(#8c8c8c,#8a8a8a);--gear:light-dark(#bdbdbd,#5e5e5e);--line:2px solid var(--ink)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:only light;--bg:#fff;--ink:#111;--soft:#efefef;--mute:#595959;--far:#8c8c8c;--gear:#bdbdbd;--line:2px solid var(--ink)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
 button,input,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}a{color:inherit;text-decoration:none}
@@ -15,7 +14,7 @@ h2{font-size:22px;font-weight:900;font-stretch:112%;line-height:1.1;margin:34px 
 .corner{position:absolute;right:12px;top:calc(20px + env(safe-area-inset-top));width:48px;height:48px;display:grid;place-items:center}
 .go,.soft{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;padding:8px 16px;font-size:20px;font-weight:900;background:var(--ink);color:var(--bg);text-align:center;text-wrap:balance}
 .soft{background:var(--soft);color:var(--ink);font-size:17px;font-weight:700;min-height:54px}.wide{margin-top:12px}
-.plain,.link{min-height:44px;font-weight:700;display:inline-flex;align-items:center}.plain{text-decoration:underline;text-underline-offset:4px}.warn{color:light-dark(#c4210f,#ff8a80)}
+.plain,.link{min-height:44px;font-weight:700;display:inline-flex;align-items:center}.plain{text-decoration:underline;text-underline-offset:4px}.warn{color:#c4210f}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:700;margin:-12px 0 8px -4px}
 .dock{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));margin-top:22px;padding:10px 0 14px;background:var(--bg);z-index:2}
 .tabs{position:fixed;inset:auto 0 0;z-index:3;display:flex;justify-content:center;background:var(--bg);border-top:var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -42,7 +41,7 @@ h2{font-size:22px;font-weight:900;font-stretch:112%;line-height:1.1;margin:34px 
 .work{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(14px + env(safe-area-inset-bottom))}.bar{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:-12px 0 4px}
 .strip{display:flex;gap:4px}.strip i{flex:1;height:8px;background:var(--soft)}
 .ring{position:relative;width:min(100%,43dvh);aspect-ratio:1;margin:18px auto 14px;flex:none}.ring>svg{position:absolute;inset:0;width:100%;height:100%}.ring circle{fill:none;stroke-width:14}.ring .track{stroke:var(--soft)}
-.film{width:min(100%,35dvh);aspect-ratio:1;margin:14px auto 0;flex:none;background:var(--soft)}.film video{display:block;width:100%;height:100%;object-fit:cover}.under{width:auto;height:18dvh;aspect-ratio:1;margin:4px auto 8px;flex:none}
+.film{width:min(100%,43dvh);aspect-ratio:1;margin:18px auto 0;flex:none;background:var(--soft)}.film video{display:block;width:100%;height:100%;object-fit:cover}.flip{display:block;min-height:44px;margin:0 auto 6px}.ring+.flip{margin-top:-8px}
 .in{position:absolute;inset:13%;display:grid;place-items:center}.in>.pic{width:100%;height:100%}.in>img,.in>.letter{border-radius:50%}
 .count{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:18px}.count b{font-size:clamp(60px,12dvh,92px);line-height:1;font-weight:900;font-stretch:112%;font-variant-numeric:tabular-nums}
 .in>.up{height:84%;align-self:start}.secs{position:absolute;bottom:-5%;font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;background:var(--bg);padding:0 10px;line-height:1.1}

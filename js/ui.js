@@ -29,12 +29,12 @@ export function Pic({ ex, color = hue(ex.id), moving, cls = '' }) {
   return html`<svg ref=${ref} class=${'pic fig ' + cls} viewBox=${boxOf(m)} style=${`--c:${color}`} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: first }}></svg>`;
 }
 
-// Your video with the moving drawing under it. Without a video (or during a countdown) it shows its children instead.
-export function Show({ ex, color, off, children }) {
-  const url = useClip(ex.id);
+// The drawing (children), with your video one tap away if this exercise has one. Every exercise starts with the drawing.
+export function Show({ ex, off, children }) {
+  const [film, set] = useState(false), url = useClip(film ? ex.id : null);
   if (!have.has(ex.id) || off) return children;
-  return html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay=${!calm.matches} controls=${calm.matches} aria-label=${`Video: ${ex.name}`}></video>`}</div>
-    <${Pic} key=${ex.id} ex=${ex} color=${color} moving cls="under" />`;
+  return html`${film ? html`<div class="film">${url && html`<video key=${url} src=${url} muted loop playsinline autoplay=${!calm.matches} controls=${calm.matches} aria-label=${`Video: ${ex.name}`}></video>`}</div>` : children}
+    <button class="link flip" onClick=${() => set(!film)}>${film ? 'Back to the drawing' : 'Not clear? Show video'}</button>`;
 }
 
 // The ring. parts: [from, to, colour] with positions from 0 to 1, clockwise from the top.
