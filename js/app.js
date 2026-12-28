@@ -22,7 +22,7 @@ function App() {
   const [toast, setToast] = useState(''), [drive, setDrive] = useState({ on: !!st.flag.get('driveFileId'), dirty: !!st.flag.get('dirty'), busy: false, err: '' });
   const ref = useRef(d); ref.current = d;
   const busy = useRef(false);
-  const timer = useRef(); // kept between renders, so a new message always cancels the old one's timer
+  const wait = useRef(), timer = useRef(); // kept between renders, so a new message always cancels the old one's timer
   const say = t => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 2600); };
   const put = next => { ref.current = next; setD(next); if (!st.saveAll(next)) say('This phone has no space left for the app. Remove some photos.'); };
 
@@ -31,7 +31,7 @@ function App() {
     const next = { ...ref.current, ...fn(ref.current) };
     if (prefs) next.prefsAt = Date.now();
     put(next);
-    if (st.flag.get('driveFileId')) { st.flag.set('dirty', '1'); setDrive(x => ({ ...x, dirty: true })); clearTimeout(change.t); change.t = setTimeout(() => runSync(false, true), 1200); }
+    if (st.flag.get('driveFileId')) { st.flag.set('dirty', '1'); setDrive(x => ({ ...x, dirty: true })); clearTimeout(wait.current); wait.current = setTimeout(() => runSync(false, true), 1200); }
   }
   async function runSync(ask, quiet) {
     if (busy.current) return; busy.current = true; setDrive(x => ({ ...x, busy: true, err: '' }));
@@ -211,7 +211,7 @@ function Setup({ d, drive, runSync, put, say, change }) {
     <button class="go" disabled=${drive.busy} onClick=${() => runSync(!drive.on)}>${drive.on ? 'Sync now' : 'Connect Google Drive'}</button>
     <h2>Your data as a file</h2><p class="sub">Importing adds to what you have. It doesn't replace it.</p>
     <button class="soft wide" onClick=${() => save({ ...d, exportedAt: new Date().toISOString() }, 'climber-training-data.json')}>Export</button>
-    <label class="soft wide file">Import<input id="f-json" type="file" accept="application/json,.json" onChange=${e => e.target.files[0] && load(e.target.files[0])} /></label>
+    <label class="soft wide file">Import<input id="f-json" type="file" accept="application/json,.json" onChange=${e => { const input = e.target, f = input.files[0]; if (f) load(f).then(() => { input.value = ''; }); }} /></label>
     ${backup && html`<h2>Old version</h2><p class="sub">A copy of your data from before the redesign.</p><button class="soft wide" onClick=${() => save(JSON.parse(backup), 'climber-training-before-redesign.json')}>Download the copy</button>`}`;
 }
 
