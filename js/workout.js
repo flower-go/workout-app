@@ -1,5 +1,5 @@
 // Workout mode: one exercise at a time, a ring for the sets, a countdown for rests and holds.
-import { html, useEffect, useRef, useState, Pic, Ring, Show, Digits, hue, clock, RAINBOW } from './ui.js';
+import { html, useEffect, useRef, useState, Pic, Ring, Wreath, Show, Digits, hue, clock, RAINBOW } from './ui.js';
 import { MOVES } from './poses.js';
 
 let audio;
@@ -11,26 +11,30 @@ function beep(f = 880, n = 2) {
 }
 
 // s is the running workout: { items, i: which exercise, done: sets finished for each one, phase }
+// An item with pause is a rest card from the deck: it starts by itself and then goes on to the next item.
 // phase is null (your turn) or { k: 'rest' | 'ready' | 'hold', end: time in ms, total: seconds }.
 export function Workout({ s, setS, exOf, onLeave, onFinish }) {
   const [now, tick] = useState(Date.now()), handled = useRef(0);
-  const it = s.items[s.i], ex = exOf(it.id), done = s.done[s.i], c = hue(s.i), ph = s.phase;
-  const left = ph ? Math.max(0, Math.ceil((ph.end - now) / 1000)) : 0;
+  const it = s.items[s.i], ex = exOf(it.id), done = s.done[s.i], ph = s.phase;
+  const real = s.items.filter(x => !x.pause).length, nth = Math.max(1, s.items.slice(0, s.i + 1).filter(x => !x.pause).length), c = hue(nth - 1); // rest cards don't count
+  const left = ph ? Math.max(0, Math.ceil((ph.end - now) / 1000)) : it.secs || 0;
   const phase = (k, total) => ({ k, total, end: Date.now() + total * 1000 });
 
   function setDone() {
     unlock();
     const d = s.done.map((n, k) => (k === s.i ? n + 1 : n)), last = d[s.i] >= it.sets;
     if (last && s.i === s.items.length - 1) return onFinish({ ...s, done: d, phase: null });
-    setS({ ...s, done: d, i: last ? s.i + 1 : s.i, phase: it.rest ? phase('rest', it.rest) : null });
+    setS({ ...s, done: d, i: last ? s.i + 1 : s.i, phase: it.rest && !(last && s.items[s.i + 1].pause) ? phase('rest', it.rest) : null });
   }
+  const endRest = () => (it.pause ? setDone() : setS({ ...s, phase: null }));
   function move(by) { const i = s.i + by; if (i < 0) return; if (i >= s.items.length) return onFinish({ ...s, phase: null }); setS({ ...s, i, phase: null }); }
 
+  useEffect(() => { if (it.pause && !ph) setS({ ...s, phase: phase('rest', it.secs) }); }, [s.i, ph]);
   useEffect(() => { if (!ph) return; tick(Date.now()); const t = setInterval(() => tick(Date.now()), 200); return () => clearInterval(t); }, [ph?.end]);
   useEffect(() => {
     if (!ph || now < ph.end || handled.current === ph.end) return;
     handled.current = ph.end;
-    if (ph.k === 'rest') { beep(); setS({ ...s, phase: null }); }
+    if (ph.k === 'rest') { beep(); endRest(); }
     if (ph.k === 'ready') { beep(1100, 1); setS({ ...s, phase: phase('hold', it.secs) }); }
     if (ph.k === 'hold') { beep(660); setDone(); }
   }, [now]);
@@ -40,22 +44,23 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
     return () => { document.removeEventListener('visibilitychange', get); lock?.release?.(); };
   }, []);
 
-  const resting = ph?.k === 'rest', share = ph ? Math.max(0, Math.min(1, (ph.end - now) / 1000 / ph.total)) : 0;
+  const resting = it.pause || ph?.k === 'rest', share = ph ? Math.max(0, Math.min(1, (ph.end - now) / 1000 / ph.total)) : 1;
+  const next = it.pause ? s.items[s.i + 1] : it; // what comes after this rest
   const gap = it.sets > 1 ? 0.006 : 0;
   const parts = ph && ph.k !== 'ready' ? [[0, share, c]] : Array.from({ length: Math.min(done, it.sets) }, (_, k) => [k / it.sets + gap, (k + 1) / it.sets - gap, c]);
-  const reps = /^[\d–-]+$/.test(it.reps) ? `${it.reps} reps` : it.reps;
+  const say = x => (/^[\d–-]+$/.test(x.reps) ? `${x.reps} reps` : x.reps), reps = say(it);
   const setNo = Math.min(done + 1, it.sets);
-  return html`<main class="work">
-    <div class="bar"><span>Exercise ${s.i + 1} of ${s.items.length}</span><button class="link" onClick=${onLeave}>Leave</button></div>
-    <div class="strip">${s.items.map((_, k) => html`<i key=${k} style=${k <= s.i ? `background:${hue(k)}` : ''}></i>`)}</div>
-    <${Show} key=${ex.id} ex=${ex} off=${!!ph}><${Ring} parts=${parts}>${resting || ph?.k === 'ready'
-      ? html`<div class="count" role="timer"><b><${Digits} t=${left < 60 ? left : clock(left)} /></b>${!resting && html`<span>Get ready</span>`}</div>`
-      : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer"><${Digits} t=${left} /></div>`}`}<//><//>
-    ${resting ? html`<div class="what"><h1>Rest</h1><p class="sub">Next: ${ex.name}</p><p class="sub">${it.sets > 1 ? `Set ${setNo} of ${it.sets}, ` : ''}${reps}</p></div>`
+  return html`<main class=${'work' + (resting ? ' rest' : '')}>
+    <div class="bar"><span>Exercise ${nth} of ${real}</span><button class="link" onClick=${onLeave}>Leave</button></div>
+    <div class="strip">${Array.from({ length: real }, (_, k) => html`<i key=${k} style=${k < nth ? `background:${hue(k)}` : ''}></i>`)}</div>
+    <${Show} key=${ex.id} ex=${ex} off=${!!ph}>${resting ? html`<${Wreath} key="rest" grown=${1 - share}><div class="count" role="timer"><b><${Digits} t=${left < 60 ? left : clock(left)} /></b></div><//>` : html`<${Ring} key="work" parts=${parts}>${ph?.k === 'ready'
+      ? html`<div class="count" role="timer"><b><${Digits} t=${left} /></b><span>Get ready</span></div>`
+      : html`<${Pic} key=${ex.id} ex=${ex} color=${c} cls=${ph?.k === 'hold' ? 'up' : ''} moving />${ph?.k === 'hold' && html`<div class="secs" role="timer"><${Digits} t=${left} /></div>`}`}<//>`}<//>
+    ${resting ? html`<div class="what"><h1>Rest</h1>${next && html`<p class="sub">Next: ${exOf(next.id).name}</p><p class="sub">${next.sets > 1 ? `Set ${next === it ? setNo : 1} of ${next.sets}, ` : ''}${say(next)}</p>`}</div>`
       : html`<div class="what"><h1>${ex.name}</h1><p class="dose">${reps}</p>${it.sets > 1 && html`<p class="sub">Set ${setNo} of ${it.sets}</p>`}
         <details key=${ex.id}><summary>How to do it</summary>${ex.how ? html`<ol>${ex.how.map(t => html`<li>${t}</li>`)}</ol>` : ''}${ex.cue && html`<p>${ex.cue}</p>`}</details></div>`}
     <div class="foot">${resting
-      ? html`<div class="two"><button class="soft" onClick=${() => setS({ ...s, phase: { ...ph, end: ph.end + 30000, total: ph.total + 30 } })}>+30 s</button><button class="go" onClick=${() => setS({ ...s, phase: null })}>Skip rest</button></div>`
+      ? html`<div class="two"><button class="soft" onClick=${() => setS({ ...s, phase: { ...ph, end: ph.end + 30000, total: ph.total + 30 } })}>+30 s</button><button class="go" onClick=${endRest}>Skip rest</button></div>`
       : ph ? html`<button class="go" onClick=${() => setS({ ...s, phase: null })}>Stop</button>`
       : it.secs ? html`<button class="go" onClick=${() => { unlock(); setS({ ...s, phase: phase('ready', 4) }); }}>Start ${it.secs} s</button>`
       : html`<button class="go" onClick=${setDone}>${it.sets > 1 ? 'Set done' : 'Done'}</button>`}

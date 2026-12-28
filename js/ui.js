@@ -26,6 +26,7 @@ export function Pic({ ex, color = hue(ex.id), moving, solo, cls = '' }) {
     id = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(id); if (ref.current) ref.current.innerHTML = still(m); };
   }, [ex.id, ex.photo, moving]);
+  if (ex.rest) return html`<svg class=${'pic ' + cls} viewBox="-4 0 80 80" aria-hidden="true"><path class="sprig" d="M20 62Q34 44 52 22" /><path class="leaf on" d="M27 53Q26 38 14 34Q14 48 27 53z" /><path class="leaf l1 on" d="M31 48Q46 54 56 45Q44 37 31 48z" /><path class="leaf l2 on" d="M40 37Q40 23 30 18Q28 31 40 37z" /></svg>`;
   if (ex.photo) return html`<img class=${'pic ' + cls} src=${ex.photo} alt="" />`;
   if (!m) return html`<div class=${'pic letter ' + cls} aria-hidden="true" style=${`--c:${color}`}>${ex.name.trim()[0]?.toUpperCase()}</div>`;
   return html`<svg ref=${ref} class=${'pic fig ' + cls} viewBox=${boxOf(m)} style=${`--c:${color}`} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: first }}></svg>`;
@@ -46,6 +47,19 @@ export function Ring({ parts, children }) {
   return html`<div class="ring"><svg viewBox="0 0 342 342" aria-hidden="true"><g transform="rotate(-90 171 171)">
     <circle cx="171" cy="171" r=${R} class="track" />
     ${parts.map(([a, b, c], i) => b > a && html`<circle key=${i} cx="171" cy="171" r=${R} stroke=${c} stroke-dasharray=${`${(b - a) * L} ${L}`} stroke-dashoffset=${-a * L} />`)}
+  </g></svg><div class="in">${children}</div></div>`;
+}
+
+// The rest timer: a wreath that grows from the top while you rest. grown goes from 0 to 1.
+// Every leaf is [place on the circle 0–1, angle to the stem, length, shade]; the small irregularities are fixed, so it always looks the same.
+const LEAVES = Array.from({ length: 38 }, (_, i) => [(i + 0.6) / 38, (i % 2 ? 1 : -1) * (34 + 9 * Math.sin(i * 2.3)), 23 + 5 * Math.sin(i * 1.7), i * 7 % 3]);
+const FLOWERS = [[0.115, 9, 0], [0.3, -10, 1], [0.475, 10, 5], [0.69, -9, 2], [0.885, 9, 4]]; // [place, distance from the stem, rainbow colour]
+export function Wreath({ grown, children }) {
+  const R = 142, L = 2 * Math.PI * R, on = at => (at <= grown ? 'on' : '');
+  return html`<div class="ring wreath"><svg viewBox="0 0 342 342" aria-hidden="true"><g transform="translate(171 171)">
+    <g transform="rotate(-90)"><circle r=${R} class="track" /><circle r=${R} class="stem" stroke-dasharray=${`${grown * L} ${L}`} /></g>
+    ${LEAVES.map(([at, turn, len, shade], i) => html`<g key=${i} transform=${`rotate(${at * 360}) translate(0 ${-R}) rotate(${turn})`}><path class=${`leaf l${shade} ${on(at)}`} d=${`M0 0Q${len * 0.42} ${-len * 0.3} ${len} 0Q${len * 0.42} ${len * 0.3} 0 0z`} /></g>`)}
+    ${FLOWERS.map(([at, off, c]) => html`<g key=${'f' + c} transform=${`rotate(${at * 360}) translate(0 ${-R - off})`}><g class=${'flower ' + on(at)} style=${`fill:${RAINBOW[c]}`}>${[0, 72, 144, 216, 288].map(a => html`<ellipse key=${a} cy="-5" rx="3.7" ry="4.7" transform=${`rotate(${a})`} />`)}<circle class="heart" r="2.2" /></g></g>`)}
   </g></svg><div class="in">${children}</div></div>`;
 }
 
