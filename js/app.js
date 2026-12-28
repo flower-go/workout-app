@@ -44,11 +44,12 @@ function App() {
   }
 
   // Read a file made by this app (or for it) and add it to what is here.
-  async function importFile(f) {
+  const importFile = async f => importText(await f.text());
+  async function importText(text) {
     say('Importing…');
     let x, clips;
-    try { ({ clips, ...x } = JSON.parse(await f.text())); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; }
-    catch { return say("That file isn't from this app"); }
+    try { ({ clips, ...x } = JSON.parse(text)); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; }
+    catch { return say("That isn't data from this app"); }
     // Merging keeps the newer copy of a deck. But an empty deck here must never win over a full one from the file.
     const empty = new Set(ref.current.decks.filter(k => !k.cardIds.length).map(k => k.id));
     if (Array.isArray(x.decks)) x.decks = x.decks.map(k => (empty.has(k?.id) && k.cardIds?.length ? { ...k, updatedAt: Date.now() } : k));
@@ -75,7 +76,7 @@ function App() {
   }
   const days = new Set(d.history.map(x => dayKey(x.at))), m = monday();
   const week = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(m); t.setDate(t.getDate() + i); return days.has(t.toDateString()); });
-  const ctx = { d, change, say, exs, byId, itemsOf, saveDeck, start, week, drive, runSync, importFile, put, setS, session: s };
+  const ctx = { d, change, say, exs, byId, itemsOf, saveDeck, start, week, drive, runSync, importFile, importText, put, setS, session: s };
 
   const [name, arg] = [route.split('-')[0], route.slice(route.indexOf('-') + 1)];
   if (name === 'workout' && s && s.items.every(i => byId.has(i.id))) return html`<${Workout} s=${s} setS=${setS} exOf=${id => byId.get(id)} onLeave=${() => go('today')} onFinish=${finish} /><${Toast} t=${toast} />`;
@@ -216,7 +217,18 @@ function History({ d, week, change }) {
 }
 
 const ImportButton = ({ load, label = 'Import' }) => html`<label class="soft wide file">${label}<input id="f-json" type="file" accept="application/json,.json" onChange=${e => { const input = e.target, f = input.files[0]; if (f) load(f).then(() => { input.value = ''; }); }} /></label>`;
-function Setup({ d, drive, runSync, importFile }) {
+// Moving to another browser or to the installed app, for places where a file can't be saved.
+function Move({ d, say, importText }) {
+  const [show, setShow] = useState(''), [text, setText] = useState('');
+  const mine = () => JSON.stringify({ ...d, exportedAt: new Date().toISOString() });
+  const copy = async () => { try { await navigator.clipboard.writeText(mine()); say('Copied. Now paste it in the other app'); } catch { setShow('copy'); } };
+  return html`<h2>Move to another app or browser</h2><p class="sub">Copy here, then open Settings there and paste. Takes decks, exercises and training history, but not videos.</p>
+    <button class="soft wide" onClick=${copy}>Copy my data</button>
+    ${show === 'copy' && html`<div class="form"><label>Select all of this and copy it<textarea id="t-copy" readonly rows="4" value=${mine()} onFocus=${e => e.target.select()}></textarea></label></div>`}
+    <button class="soft wide" aria-expanded=${show === 'paste'} onClick=${() => setShow(show === 'paste' ? '' : 'paste')}>Paste data</button>
+    ${show === 'paste' && html`<div class="form"><label>Paste here<textarea id="t-paste" rows="4" value=${text} onInput=${e => setText(e.target.value)}></textarea></label><button class="go" disabled=${!text.trim()} onClick=${() => importText(text)}>Add this data</button></div>`}`;
+}
+function Setup({ d, drive, runSync, importFile, importText, say }) {
   const save = (data, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   const backup = st.flag.get('backup-v1');
   return html`<${Back} to="#today" title="Today" /><h1 class="title">Settings</h1>
@@ -225,6 +237,7 @@ function Setup({ d, drive, runSync, importFile }) {
     <h2>Your data as a file</h2><p class="sub">Importing adds to what you have. It doesn't replace it.</p>
     <button class="soft wide" onClick=${() => save({ ...d, exportedAt: new Date().toISOString() }, 'climber-training-data.json')}>Export</button>
     <${ImportButton} load=${importFile} />
+    <${Move} d=${d} say=${say} importText=${importText} />
     ${backup && html`<h2>Old version</h2><p class="sub">A copy of your data from before the redesign.</p><button class="soft wide" onClick=${() => save(JSON.parse(backup), 'climber-training-before-redesign.json')}>Download the copy</button>`}`;
 }
 
