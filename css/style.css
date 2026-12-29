@@ -50,6 +50,7 @@ h2{font-size:19px;font-weight:500;line-height:1.25;margin:44px 0 8px}
 .tap{display:block;width:100%;flex:none}.film{width:min(100%,39dvh);aspect-ratio:1;margin:30px auto 28px;border-radius:20px;overflow:hidden;background:var(--soft)}.film video{display:block;width:100%;height:100%;object-fit:cover}
 .play{position:absolute;right:7%;bottom:7%;width:36px;height:36px;border:1px solid #bdbdbd;border-radius:50%;display:grid;place-items:center;background:var(--bg)}.play svg{display:block;margin-left:2px;fill:var(--ink)}.stage{position:relative;display:block;width:fit-content;max-width:100%;margin:0 auto}.stage:has(.ring){width:100%}.stage:has(.ring) .play{right:calc(50% - min(45%,19.5dvh) + 2%);bottom:36px}
 .in{position:absolute;inset:14%;display:grid;place-items:center}.in>.pic{width:100%;height:100%}.in>img,.in>.letter{border-radius:50%}.in>.letter{background:#f6f6f6}
+.watch{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.watch .start{fill:#FF4B3E;stroke:#FF4B3E}
 .count{display:flex;flex-direction:column;align-items:center;font-size:17px;color:var(--mute)}.count b{font-size:clamp(64px,13dvh,104px);line-height:1;font-weight:400;color:var(--ink);white-space:nowrap}
 /* Resting: a growing moss green wreath */
 .wreath{width:min(100%,43dvh);margin:18px auto 20px}.wreath .count b{font-size:clamp(56px,11dvh,88px)}

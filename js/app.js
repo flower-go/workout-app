@@ -4,7 +4,7 @@ import { html, useEffect, useRef, useState, useMemo, Pic, Show, Icon, Back, Sure
 import { CATEGORIES, TRAINS } from './exercises.js';
 import * as st from './store.js';
 import { sync } from './drive.js';
-import { Workout, Done } from './workout.js';
+import { Workout, Watch, Done } from './workout.js';
 import { ready, saveClips, dropClip } from './clips.js';
 
 const real = items => items.filter(i => !i.pause); // without the rest cards
@@ -66,7 +66,7 @@ function App() {
     let items = itemsOf(deck);
     if (mode === 'easy') items = items.map(i => ({ ...i, sets: Math.min(i.sets, 2) }));
     if (mode === 'one') items = [items.find(i => !['Warm-Up'].includes(byId.get(i.id).category) && i.sets > 1) || real(items)[0]];
-    setS({ deckId: deck.id, name: deck.name, mode, items, i: 0, done: items.map(() => 0), phase: null, at: Date.now() }); go('workout');
+    setS({ deckId: deck.id, name: deck.name, mode, items, i: 0, done: items.map(() => 0), phase: null, watch: true, at: Date.now() }); go('workout');
   }
   function finish(x) {
     setS(null);
@@ -80,6 +80,7 @@ function App() {
 
   const [name, arg] = [route.split('-')[0], route.slice(route.indexOf('-') + 1)];
   if (!['today', 'ex'].includes(name)) listOpen = false;
+  if (name === 'workout' && s?.watch) return html`<${Watch} s=${s} setS=${setS} onLeave=${() => go('today')} />`;
   if (name === 'workout' && s && s.items.every(i => byId.has(i.id))) return html`<${Workout} s=${s} setS=${setS} exOf=${id => byId.get(id)} onLeave=${() => go('today')} onFinish=${finish} /><${Toast} t=${toast} />`;
   if (name === 'done' && entry) return html`<${Done} entry=${entry} week=${week} onClose=${() => go('today')}><${Week} week=${week} /><//>`;
   const page = { decks: Decks, deck: Deck, pick: Pick, exercises: Exercises, ex: Exercise, edit: EditExercise, cats: Categories, history: History, setup: Setup }[name] || Today;
@@ -95,7 +96,7 @@ const Row = ({ ex, right, sub, href, onClick }) => { const T = href ? 'a' : 'but
 let listOpen = false;
 function Today({ d, change, itemsOf, byId, start, week, session, setS }) {
   const deck = st.nextDeck(d), [mode, setMode] = useState('full'), [list, setList] = useState(listOpen), [swap, setSwap] = useState(false);
-  if (session) return html`<div class="mid today"><h1 class="big">Still going</h1><p class="sub">${session.name}: exercise ${session.i + 1} of ${session.items.length}</p>
+  if (session) return html`<div class="mid today"><h1 class="big">Still going</h1><p class="sub">${session.name}: ${session.watch ? 'not started yet' : `exercise ${session.i + 1} of ${session.items.length}`}</p>
     <div class="actions"><button class="go" onClick=${() => go('workout')}>Continue workout</button><${Sure} label="Throw it away" sure="Tap again to throw it away" onYes=${() => setS(null)} /></div></div>`;
   if (!deck) return html`<div class="mid today"><h1 class="big">Pick a deck</h1><p class="sub">You have no deck with exercises yet.</p><a class="go" href="#decks">Go to decks</a></div>`;
   const all = itemsOf(deck), items = mode === 'easy' ? all.map(i => ({ ...i, sets: Math.min(i.sets, 2) })) : mode === 'one' ? [all.find(i => byId.get(i.id).category !== 'Warm-Up' && i.sets > 1) || real(all)[0]].filter(Boolean) : all, first = real(items)[0];
