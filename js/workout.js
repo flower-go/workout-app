@@ -68,6 +68,19 @@ export function Workout({ s, setS, exOf, onLeave, onFinish }) {
   </main>`;
 }
 
+// The card before the first exercise: a reminder to start the training on your watch.
+// It belongs to the running workout (s.watch), not to the deck, so it is not an exercise and is not in the history.
+// The time of the workout is counted from the tap.
+export function Watch({ s, setS, onLeave }) {
+  return html`<main class="work">
+    <div class="bar"><span>${s.name}</span><button class="link" onClick=${onLeave}>Leave</button></div>
+    <div class="strip">${s.items.filter(x => !x.pause).map((_, k) => html`<i key=${k}></i>`)}</div>
+    <${Ring} parts=${[]}><svg class="pic watch" viewBox="0 0 120 120" aria-hidden="true"><path d="M44 31L48 8H72L76 31M44 89L48 112H72L76 89M92 53V67" /><rect x="30" y="30" width="60" height="60" rx="17" /><path class="start" d="M53 48L73 60L53 72z" /></svg><//>
+    <div class="what"><h1>Start your watch</h1><p class="sub">Switch on the training on your watch first.</p></div>
+    <div class="foot"><button class="go" onClick=${() => { unlock(); setS({ ...s, watch: false, at: Date.now() }); }}>Watch is on</button></div>
+  </main>`;
+}
+
 export function Done({ entry, week, children, onClose }) {
   const n = entry.items.filter(x => x[1] > 0).length, nth = week.filter(Boolean).length;
   const pic = [...entry.items].reverse().find(x => x[1] > 0 && MOVES[x[0]]);
