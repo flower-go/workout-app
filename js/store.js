@@ -78,6 +78,14 @@ export function merge(a, b) {
   });
 }
 
+// Put a deck in a new order and change nothing else: sets, reps and name stay. What the new order doesn't mention
+// (a rest card, an exercise you added) stays right after the one it follows now. Exercises you removed don't come back.
+export function reorder(deck, order) {
+  const place = new Map(order.map((id, i) => [id, i])), groups = [{ at: -1, ids: [] }];
+  for (const id of deck.cardIds) place.has(id) ? groups.push({ at: place.get(id), ids: [id] }) : groups.at(-1).ids.push(id);
+  return { ...deck, cardIds: groups.sort((a, b) => a.at - b.at).flatMap(g => g.ids), updatedAt: Math.max(Date.now(), (deck.updatedAt || 0) + 1) };
+}
+
 // Rest cards: a deck may hold several, so there are 99 of them, each with its own id and its own time in the deck's plan.
 // They are not exercises: they are not in the library, not counted, and not saved in the history.
 export const RESTS = Array.from({ length: 99 }, (_, i) => ({ id: 900001 + i, name: 'Rest', rest: true }));

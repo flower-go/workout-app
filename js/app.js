@@ -47,15 +47,18 @@ function App() {
   // Read a file made by this app (or for it) and add it to what is here.
   async function importFile(f) {
     say('Importing…');
-    let x, clips;
-    try { ({ clips, ...x } = JSON.parse(await f.text())); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k]))) throw 0; }
+    let x, clips, order;
+    try { ({ clips, order, ...x } = JSON.parse(await f.text())); if (!['decks', 'customExercises', 'history'].some(k => Array.isArray(x[k])) && !order) throw 0; }
     catch { return say("That isn't data from this app"); }
     // Merging keeps the newer copy of a deck. But an empty deck here must never win over a full one from the file.
     const empty = new Set(ref.current.decks.filter(k => !k.cardIds.length).map(k => k.id));
     if (Array.isArray(x.decks)) x.decks = x.decks.map(k => (empty.has(k?.id) && k.cardIds?.length ? { ...k, updatedAt: Date.now() } : k));
     change(o => st.merge(o, x)); // exercises first, so they are safe even if the videos fail
+    // order is { deck id: [exercise ids] }. It only moves exercises, so it works also when the deck was edited here later than the file was made.
+    const sorted = ref.current.decks.filter(k => Array.isArray(order?.[k.id]) && k.cardIds.length);
+    if (sorted.length) change(o => ({ decks: o.decks.map(k => (sorted.some(q => q.id === k.id) ? st.reorder(k, order[k.id]) : k)) }));
     let n = 0, full = false; try { n = await saveClips(clips); } catch { full = true; }
-    go('today'); say(full ? "Imported, but the videos couldn't be saved here" : n ? `Imported with ${n} videos` : 'Imported and joined with what you had');
+    go('today'); say(order && !sorted.length ? "The deck for this order isn't here" : sorted.length && !n && !full ? `New order in ${sorted[0].name}` : full ? "Imported, but the videos couldn't be saved here" : n ? `Imported with ${n} videos` : 'Imported and joined with what you had');
   }
   const exs = useMemo(() => st.allExercises(d), [d.customExercises]), byId = useMemo(() => new Map([...exs, ...st.RESTS].map(e => [e.id, e])), [exs]);
   const itemsOf = deck => deck.cardIds.map(id => byId.get(id)).filter(Boolean).map(e => st.itemFor(deck, e));
