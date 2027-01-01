@@ -1,5 +1,5 @@
 // Lets the app open without a connection: use the network when it answers, otherwise the last saved copy.
-const CACHE = 'climber-12';
+const CACHE = 'climber-13';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'css/style.css', 'vendor/preact-htm.js',
   'fonts/zen-kaku-climber-400.woff2', 'fonts/zen-kaku-climber-500.woff2',
   ...['app', 'ui', 'clips', 'workout', 'store', 'drive', 'decks', 'exercises', 'poses', 'figure'].map(f => `js/${f}.js`)];

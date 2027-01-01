@@ -86,6 +86,15 @@ export function reorder(deck, order) {
   return { ...deck, cardIds: groups.sort((a, b) => a.at - b.at).flatMap(g => g.ids), updatedAt: Math.max(Date.now(), (deck.updatedAt || 0) + 1) };
 }
 
+// Put new exercises into a deck after a given one (or at the end, if that one isn't there) and change nothing else.
+// What the deck already has is left alone, so the same file can be imported twice.
+export function addCards(deck, { after, cardIds, plan = {} }) {
+  const fresh = cardIds.filter(id => !deck.cardIds.includes(id)); if (!fresh.length) return deck;
+  const at = deck.cardIds.indexOf(after) + 1 || deck.cardIds.length;
+  return { ...deck, cardIds: deck.cardIds.toSpliced(at, 0, ...fresh), updatedAt: Math.max(Date.now(), (deck.updatedAt || 0) + 1),
+    plan: { ...deck.plan, ...Object.fromEntries(fresh.filter(id => plan[id]).map(id => [id, plan[id]])) } };
+}
+
 // Rest cards: a deck may hold several, so there are 99 of them, each with its own id and its own time in the deck's plan.
 // They are not exercises: they are not in the library, not counted, and not saved in the history.
 export const RESTS = Array.from({ length: 99 }, (_, i) => ({ id: 900001 + i, name: 'Rest', rest: true }));
